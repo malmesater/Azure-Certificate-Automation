@@ -5,7 +5,13 @@ import type { ProviderFieldValue } from './settings';
 
 export type WebhookPayloadType = 'Auto' | 'Generic' | 'Teams' | 'Slack';
 
-export type WebhookEventName = 'Completed' | 'Failed' | 'UpdateAvailable' | 'CredentialRotated' | 'CredentialRotationFailed';
+export type WebhookEventName =
+  | 'Completed'
+  | 'Failed'
+  | 'AutomationFailed'
+  | 'CredentialRotated'
+  | 'CredentialRotationFailed'
+  | 'UpdateAvailable';
 
 export interface WebhookTargetSummary {
   id: string;
@@ -98,4 +104,12 @@ export interface EmailRecipientGroupUpsertRequest {
   label?: string | null;
   recipients: string[];
   events: WebhookEventName[];
+}
+
+export type NotificationTestChannel = 'webhook' | 'serviceDesk' | 'email';
+
+/** A failed test is a normal answer (ok: false), not an HTTP error. */
+export interface NotificationTestResult {
+  ok: boolean;
+  message: string;
 }

@@ -87,6 +87,39 @@ public partial class ServiceDeskInvoker(
                 ServiceDeskUrgency.High),
             correlationKey: FailureKey(WebhookEvents.CredentialRotationFailed, objectId));
 
+    public Task SendAutomationFailedEventAsync(string certificateName, string targetId, string targetType, string targetName, string error) =>
+        DispatchAsync(
+            WebhookEvents.AutomationFailed,
+            new ServiceDeskTicket(
+                $"Automation failed: {certificateName} on {targetName}",
+                $"Updating certificate '{certificateName}' on {targetType} '{targetName}' failed: {error}",
+                ServiceDeskUrgency.High),
+            // Keyed on the automation target, not the certificate: a machine that keeps failing
+            // opens one ticket however many renewals it misses, and another machine failing for
+            // the same certificate gets its own.
+            correlationKey: AutomationFailureKey(targetId));
+
+    /// <summary>
+    /// An automation target that previously failed is fine again (it succeeded, or had nothing left
+    /// to do): closes its open ticket, if any. Opens nothing, so there is no event flag for it.
+    /// </summary>
+    public Task SendAutomationRecoveredAsync(string certificateName, string targetId, string targetName)
+    {
+        var targets = _options.EffectiveTargets;
+
+        if (targets.Count == 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.WhenAll(targets.Select(target => ResolveOpenTicketAsync(
+            target,
+            AutomationFailureKey(targetId),
+            $"Certificate '{certificateName}' was updated on '{targetName}' successfully, so this ticket was closed automatically by AutoCert.")));
+    }
+
+    private static string AutomationFailureKey(string targetId) => FailureKey(WebhookEvents.AutomationFailed, targetId);
+
     /// <summary>What a recurring problem is keyed on: the event that reports it plus its subject.</summary>
     private static string FailureKey(WebhookEvents triggeredEvent, string subject) => $"{triggeredEvent}|{subject}";
 

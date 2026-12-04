@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Pencil, Plus, Trash2 } from 'lucide-vue-next';
+import { Pencil, Plus, Send, Trash2 } from 'lucide-vue-next';
 
 /** One row: whatever identifies it, plus the two lines of text shown on the card. */
 export interface SettingsCardItem {
@@ -14,9 +14,11 @@ defineProps<{
   emptyText: string;
   items: SettingsCardItem[];
   busy?: boolean;
+  /** Shows a "Send test" button on every row. */
+  testable?: boolean;
 }>();
 
-const emit = defineEmits<{ add: []; edit: [key: string]; remove: [key: string] }>();
+const emit = defineEmits<{ add: []; edit: [key: string]; remove: [key: string]; test: [key: string] }>();
 </script>
 
 <template>
@@ -45,6 +47,10 @@ const emit = defineEmits<{ add: []; edit: [key: string]; remove: [key: string] }
           <div class="cell-subtext">{{ item.subtext }}</div>
         </div>
         <div class="row-actions">
+          <button v-if="testable" class="icon-button" type="button" :disabled="busy" @click="emit('test', item.key)">
+            <Send :size="15" aria-hidden="true" />
+            <span>Send test</span>
+          </button>
           <button class="icon-button" type="button" :disabled="busy" @click="emit('edit', item.key)">
             <Pencil :size="15" aria-hidden="true" />
             <span>Edit</span>

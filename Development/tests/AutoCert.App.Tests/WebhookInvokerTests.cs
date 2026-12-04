@@ -265,6 +265,22 @@ public sealed class WebhookInvokerTests
                 error
             };
         }
+
+        public object BuildTest(string message)
+        {
+            return new { message };
+        }
+
+        public object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error)
+        {
+            return new
+            {
+                certificateName,
+                targetType,
+                targetName,
+                error
+            };
+        }
     }
 
     private sealed class ThrowingWebhookPayloadBuilder : IWebhookPayloadBuilder
@@ -290,6 +306,16 @@ public sealed class WebhookInvokerTests
         }
 
         public object BuildCredentialRotationFailed(string displayName, string objectId, string error)
+        {
+            throw new InvalidOperationException("payload failed");
+        }
+
+        public object BuildTest(string message)
+        {
+            throw new InvalidOperationException("payload failed");
+        }
+
+        public object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error)
         {
             throw new InvalidOperationException("payload failed");
         }

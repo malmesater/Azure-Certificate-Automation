@@ -59,6 +59,12 @@ public partial class EmailInvoker(IEmailSender emailSender, IOptions<EmailOption
             $"Entra ID credential rotation failed: {displayName}",
             $"Rotating the credential for Entra object '{objectId}' ({displayName}) failed: {error}");
 
+    public Task SendAutomationFailedEventAsync(string certificateName, string targetType, string targetName, string error) =>
+        SendAsync(
+            WebhookEvents.AutomationFailed,
+            $"Automation failed: {certificateName} on {targetName}",
+            $"Updating certificate '{certificateName}' on {targetType} '{targetName}' failed: {error}");
+
     private async Task SendAsync(WebhookEvents triggeredEvent, string subject, string body)
     {
         if (_options.Provider == EmailProvider.None)

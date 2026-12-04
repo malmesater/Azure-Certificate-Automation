@@ -60,4 +60,25 @@ internal class GenericPayloadBuilder(AutoCertOptions options) : IWebhookPayloadB
             functionAppName = Constants.FunctionAppName
         };
     }
+
+    public object BuildTest(string message)
+    {
+        return new
+        {
+            message,
+            functionAppName = Constants.FunctionAppName
+        };
+    }
+
+    public object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error)
+    {
+        return new
+        {
+            certificateName,
+            targetType,
+            targetName,
+            error,
+            functionAppName = Constants.FunctionAppName
+        };
+    }
 }

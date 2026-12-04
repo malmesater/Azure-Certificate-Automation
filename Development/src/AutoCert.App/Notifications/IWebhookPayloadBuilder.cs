@@ -7,4 +7,6 @@ public interface IWebhookPayloadBuilder
     object BuildUpdateAvailable(string currentVersion, string latestVersion);
     object BuildCredentialRotated(string displayName, string objectId, DateTimeOffset? newExpiresAtUtc);
     object BuildCredentialRotationFailed(string displayName, string objectId, string error);
+    object BuildTest(string message);
+    object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error);
 }

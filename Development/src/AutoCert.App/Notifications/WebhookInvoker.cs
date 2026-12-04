@@ -27,6 +27,9 @@ public partial class WebhookInvoker(IWebhookPayloadBuilderResolver payloadBuilde
     public Task SendCredentialRotationFailedEventAsync(string displayName, string objectId, string error) =>
         SendToMatchingTargetsAsync(WebhookEvents.CredentialRotationFailed, builder => builder.BuildCredentialRotationFailed(displayName, objectId, error));
 
+    public Task SendAutomationFailedEventAsync(string certificateName, string targetType, string targetName, string error) =>
+        SendToMatchingTargetsAsync(WebhookEvents.AutomationFailed, builder => builder.BuildAutomationFailed(certificateName, targetType, targetName, error));
+
     private Task SendToMatchingTargetsAsync(WebhookEvents triggeredEvent, Func<IWebhookPayloadBuilder, object> payloadFactory)
     {
         var matchingTargets = _options.EffectiveTargets.Where(target => (target.Events & triggeredEvent) != 0).ToArray();

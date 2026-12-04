@@ -40,7 +40,7 @@ public partial class DistributionActivities
                     LogDistributionSucceeded(logger, input.Target.Id, result.Duration.TotalMilliseconds);
                     break;
                 case DistributionOutcome.Skipped:
-                    LogDistributionSkipped(logger, input.Target.Id);
+                    LogDistributionSkipped(logger, input.Target.Id, result.Steps.FirstOrDefault(step => step.Outcome == DistributionOutcome.Skipped)?.Detail ?? "(no reason given)");
                     break;
                 case DistributionOutcome.Failed:
                     LogDistributionFailed(logger, input.Target.Id, result.Error ?? "(no detail)");

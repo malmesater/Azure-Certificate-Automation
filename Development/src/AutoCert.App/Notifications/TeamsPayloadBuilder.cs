@@ -246,4 +246,82 @@ internal class TeamsPayloadBuilder : IWebhookPayloadBuilder
             }
         };
     }
+
+    public object BuildTest(string message)
+    {
+        return new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    content = new
+                    {
+                        type = "AdaptiveCard",
+                        body = new object[]
+                        {
+                            new
+                            {
+                                type = "TextBlock",
+                                text = $"Test message: {message}",
+                                wrap = true
+                            }
+                        }
+                    }
+                }
+            }
+        };
+    }
+
+    public object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error)
+    {
+        return new
+        {
+            type = "message",
+            attachments = new[]
+            {
+                new
+                {
+                    contentType = "application/vnd.microsoft.card.adaptive",
+                    content = new
+                    {
+                        type = "AdaptiveCard",
+                        body = new object[]
+                        {
+                            new
+                            {
+                                type = "TextBlock",
+                                text = "Failed to update the certificate on an automation target.",
+                                wrap = true
+                            },
+                            new
+                            {
+                                type = "FactSet",
+                                facts = new object[]
+                                {
+                                    new
+                                    {
+                                        title = "Certificate",
+                                        value = certificateName
+                                    },
+                                    new
+                                    {
+                                        title = "Target",
+                                        value = $"{targetName} ({targetType})"
+                                    },
+                                    new
+                                    {
+                                        title = "Error",
+                                        value = error
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        };
+    }
 }

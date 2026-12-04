@@ -15,6 +15,8 @@ import type {
   EntraCredentialTargetItem,
   EntraCredentialUpdateRequest,
   GetSettingsResponse,
+  NotificationTestChannel,
+  NotificationTestResult,
   UpdateSettingsRequest,
   VersionInfo,
 } from './types';
@@ -32,6 +34,12 @@ export class ApiError extends Error {
 async function readErrorMessage(response: Response): Promise<string> {
   try {
     const body = await response.json();
+
+    // A bare JSON string is what an endpoint that returns BadRequest("reason") sends.
+    if (typeof body === 'string' && body.trim()) {
+      return body;
+    }
+
     return body?.detail || body?.message || body?.title || `Request failed (HTTP ${response.status}).`;
   } catch {
     return `Request failed (HTTP ${response.status}).`;
@@ -143,6 +151,11 @@ export async function getSettings(): Promise<GetSettingsResponse> {
 
 export async function updateSettings(body: UpdateSettingsRequest): Promise<void> {
   await request<void>('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
+}
+
+/** Sends one real test message through a saved webhook target, service desk target or e-mail group. */
+export async function sendNotificationTest(channel: NotificationTestChannel, id?: string): Promise<NotificationTestResult> {
+  return request<NotificationTestResult>('/api/notifications/test', { method: 'POST', body: JSON.stringify({ channel, id }) });
 }
 
 export async function getCertificates(): Promise<CertificateItem[]> {

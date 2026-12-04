@@ -38,7 +38,7 @@ public class ServiceDeskSettings
     [JsonPropertyName("requesterEmail")]
     public string? RequesterEmail { get; set; }
 
-    // Subset of Completed, Failed, UpdateAvailable, CredentialRotated, CredentialRotationFailed.
+    // Subset of Completed, Failed, AutomationFailed, CredentialRotated, CredentialRotationFailed, UpdateAvailable.
     [JsonPropertyName("events")]
     public IReadOnlyList<string> Events { get; set; } = [];
 

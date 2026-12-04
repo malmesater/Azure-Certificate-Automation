@@ -5,12 +5,14 @@ import type { EmailRecipientGroupSummary, WebhookEventName } from '@/api/types';
 import EmailRecipientGroupDialog from '@/components/EmailRecipientGroupDialog.vue';
 import SettingsCardList from '@/components/SettingsCardList.vue';
 import type { SettingsCardItem } from '@/components/SettingsCardList.vue';
+import { useNotificationTest } from '@/composables/useNotificationTest';
 import { newEntryId, upsertById, useSettingsSave } from '@/composables/useSettingsSave';
 
 const props = defineProps<{ groups: EmailRecipientGroupSummary[] }>();
 const emit = defineEmits<{ saved: [message: string]; failed: [message: string]; changed: [groups: EmailRecipientGroupSummary[]] }>();
 
 const { saving, save } = useSettingsSave(emit);
+const { testing, test } = useNotificationTest(emit, 'email');
 
 const groups = ref<EmailRecipientGroupSummary[]>([]);
 const showDialog = ref(false);
@@ -71,7 +73,9 @@ watch(groups, (value) => emit('changed', value), { deep: true });
     add-label="Add group"
     empty-text='No recipient groups configured yet. Click "Add group" to configure the first one.'
     :items="items"
-    :busy="saving"
+    :busy="saving || testing"
+    testable
+    @test="test"
     @add="openDialog()"
     @edit="openDialog"
     @remove="handleRemove"

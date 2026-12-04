@@ -5,7 +5,58 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.3.2**.
+- Current version: **1.4.0**.
+
+---
+
+## [1.4.0] - 2026-12-04
+
+### Added
+
+- **Notifications when an automation fails.** A certificate that renewed fine but could not be
+  installed on one of its targets (an Arc machine, App Service, gateway, …) used to be reported
+  nowhere but the logs and the Automation page; no webhook, e-mail or service desk ticket was sent,
+  because the `Failed` event only covers issuing or renewing the certificate itself. The new
+  `AutomationFailed` event is sent once per failed target, with the target's name and the error
+  the distributor reported. Choose it per webhook target, e-mail recipient group and service
+  desk, like the other events.
+  - **One ticket per target.** A machine that keeps failing opens one service desk ticket however
+    many renewals it misses; another machine failing for the same certificate gets its own.
+  - **Tickets close themselves.** When that target succeeds again, or has nothing left to do, the
+    ticket it opened is closed with a note, on providers that can close tickets.
+  - Targets saved earlier keep the events they had: edit the target and tick the new event.
+- **"Send test" on every notification target.** Each webhook target, service desk and e-mail
+  recipient group in Settings has a button that sends one real message through the saved target and
+  shows what the other end answered (`POST /api/notifications/test`). A service desk test creates a
+  ticket and closes it again where the service desk allows it; a webhook test never shows the
+  endpoint URL. It tests the configuration the app is running with, so restart after saving first.
+- **Transient distribution failures are retried.** A target that fails with a 409 "still
+  processing" (such as the Arc Key Vault extension still installing an earlier change), 429, 503 or
+  504 is tried again after two minutes and again after five, before the failure is reported. Only
+  the final outcome reaches the notification channels, so a conflict that clears by itself no longer
+  opens a ticket.
+
+### Fixed
+
+- **A rejected settings change says why.** When Azure refused the write to the Function App's
+  settings, the web UI showed a bare "Request failed (HTTP 500)" and the reason was only in the
+  logs. The answer is now `502` with Azure's own message ("AppSetting with name … is not allowed"),
+  plus a hint about the Website Contributor role on a `403`. The web UI also showed a generic
+  message for every `400`: an endpoint that returned its reason as a bare string was never read.
+  Both now come through.
+
+### Changed
+
+- **The log says why a target was skipped.** `Distribution skipped` now carries the distributor's
+  reason ("All bound hostnames already reference the current certificate thumbprint", "The
+  certificate-renewal script reported no new certificate to install", …), where it used to log only
+  the target id.
+- **The event list in Settings is grouped.** The certificate events come first, then the
+  automation and Entra ID credential events, and "A newer AutoCert version is available" is last.
+- **Event labels say what they cover.** "Certificate issued/renewed/distributed" and "Certificate
+  issuance/renewal/distribution failed" are now "Certificate issued/renewed" and "Certificate
+  issuance/renewal failed": `Completed` is sent when the certificate is in Key Vault, before it is
+  distributed, and `Failed` never covered the distribution.
 
 ---
 

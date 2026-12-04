@@ -25,11 +25,22 @@ any combination — or neither.
 
 | Event | `WebhookEvents` flag | Raised by |
 | --- | --- | --- |
-| Certificate issuance/renewal/distribution succeeded | `Completed` | `WebhookActivities`, `DistributionActivities` |
-| Certificate issuance/renewal/distribution failed | `Failed` | `WebhookActivities`, `DistributionActivities` |
-| A newer released version is available — sent once per new version | `UpdateAvailable` | `Functions/Timer/CheckForUpdates.cs` |
+| Certificate issued/renewed | `Completed` | `WebhookActivities` |
+| Certificate issuance/renewal failed | `Failed` | `WebhookActivities` |
+| An automation failed to update the certificate on its target (a machine, App Service, gateway, …) | `AutomationFailed` | `CertificateDistributionOrchestrator` → `WebhookActivities` |
 | Entra ID credential rotated successfully | `CredentialRotated` | `EntraCredentialActivities` (see [../entra-credential-rotation/README.md](../entra-credential-rotation/README.md)) |
 | Entra ID credential rotation failed | `CredentialRotationFailed` | `EntraCredentialActivities` |
+| A newer released version is available — sent once per new version | `UpdateAvailable` | `Functions/Timer/CheckForUpdates.cs` |
+
+`AutomationFailed` is sent once per failed automation target after a certificate has been issued,
+renewed or distributed manually, with the target's name and the error the distributor reported
+(shortened to 800 characters). A target that is fine again — it succeeded, or had nothing left to
+do — closes the service desk ticket the failure opened. `Failed` is only about the certificate
+itself: a certificate that renewed in Key Vault but could not be installed on a machine raises
+`AutomationFailed`, not `Failed`.
+
+Targets saved before `AutomationFailed` existed keep the events they had; edit the target and tick
+the new event to receive it.
 
 All events are on by default when adding a target; each target's own
 `Events` flags decide which of the events above it actually receives.
@@ -91,8 +102,8 @@ Saving any target from the Settings page always migrates fully to
 ## Service desk ticketing
 
 An independent channel that opens a ticket for the same events as webhooks
-(`Completed`, `Failed`, `UpdateAvailable`, `CredentialRotated`,
-`CredentialRotationFailed`) — pick a different event subset than the webhook
+(`Completed`, `Failed`, `AutomationFailed`, `CredentialRotated`,
+`CredentialRotationFailed`, `UpdateAvailable`) — pick a different event subset than the webhook
 channel if you only want tickets for failures, for example. Reuses the same
 `WebhookEvents` flags enum for the event selection.
 
@@ -126,6 +137,9 @@ renew every night opens **one** ticket, not one per night:
   note explaining that AutoCert closed it. A provider that cannot close tickets
   (or is missing the status/transition id it needs) simply leaves the ticket for
   a human — the record is still cleared, so the next failure is reported.
+- An automation failure is keyed on the automation target, so a machine that keeps failing
+  opens one ticket however many renewals it misses, and the ticket closes when that target
+  succeeds again. Another machine failing for the same certificate gets its own ticket.
 - "Update available" is keyed on the release rather than the day, so a new
   version raises one ticket rather than one per update check until you upgrade.
 
@@ -203,7 +217,7 @@ deletes its credentials with it.
 | `AutoCert__ServiceDesk__ApiToken` | Zammad HTTP Token auth (preferred over username/password) |
 | `AutoCert__ServiceDesk__Group` | Zammad ticket group (default `Users`). Ignored by ServiceNow. |
 | `AutoCert__ServiceDesk__RequesterEmail` | Zammad ticket "customer" (reporter) e-mail. Ignored by ServiceNow. |
-| `AutoCert__ServiceDesk__Events` | Comma-separated subset of `Completed`, `Failed`, `UpdateAvailable`, `CredentialRotated`, `CredentialRotationFailed` |
+| `AutoCert__ServiceDesk__Events` | Comma-separated subset of `Completed`, `Failed`, `AutomationFailed`, `CredentialRotated`, `CredentialRotationFailed`, `UpdateAvailable` |
 
 ### Multiple service desk targets
 
@@ -311,6 +325,26 @@ should receive.
 | `AutoCert__Email__SmtpPassword` | SMTP: AUTH password |
 | `AutoCert__Email__SmtpFromAddress` | SMTP: `From:` address (defaults to `SmtpUsername` if not set) |
 
+## Testing a target
+
+Each webhook target, service desk and e-mail recipient group in **Settings → Notifications** has a
+**Send test** button. It sends one real message through the saved target and shows what the other
+end answered, so a wrong URL, token, group or mailbox permission shows up now rather than on the
+night a certificate fails:
+
+| Channel | What the test does |
+| --- | --- |
+| Webhook | Posts a short test message to the endpoint (Slack, Teams or generic format) and reports the HTTP status. The endpoint URL is never shown. |
+| Service desk | Creates a ticket titled "AutoCert test ticket" and closes it again where the service desk allows it (the same close support the automatic closing uses). Otherwise it tells you to close it by hand. |
+| E-mail | Sends a test e-mail to the group's recipients through the shared Graph or SMTP channel. |
+
+The test uses the configuration the app is **running with**. Settings saved on the page only take
+effect after a restart, so a target you have just added reports that it is not part of the running
+configuration until you restart the app. Requires the `AutoCert.Admin` role, like saving settings.
+
+A failed test is a normal answer, not an error: `POST /api/notifications/test` returns `200` with
+`{ "ok": false, "message": "…" }`. See the [API reference](../../reference/api-reference.md).
+
 ## Code map
 
 | Concern | Location |
@@ -320,6 +354,7 @@ should receive.
 | Dispatch | `src/AutoCert.App/Notifications/WebhookInvoker.cs`, `src/AutoCert.App/Notifications/ServiceDeskInvoker.cs`, `src/AutoCert.App/Notifications/EmailInvoker.cs` |
 | Service desk provider catalog | `src/AutoCert.App/Settings/ServiceDeskProviderCatalog.cs` |
 | Service desk clients | `src/AutoCert.App/Notifications/ServiceDeskClientBase.cs`, `IServiceDeskClientResolver.cs`, and one client each: `JiraServiceDeskClient.cs`, `ZendeskServiceDeskClient.cs`, `FreshworksServiceDeskClient.cs`, `TopdeskServiceDeskClient.cs`, `ServiceNowServiceDeskClient.cs`, `ZammadServiceDeskClient.cs`, `GenericRestServiceDeskClient.cs` |
+| "Send test" button | `src/AutoCert.App/Notifications/NotificationTestService.cs`, `src/AutoCert.App/Functions/Http/SendNotificationTest.cs`, `src/AutoCert.App/ClientApp/src/composables/useNotificationTest.ts` |
 | Service desk authentication | `src/AutoCert.App/Notifications/ServiceDeskAuthenticator.cs` |
 | Service desk ticket correlation | `src/AutoCert.App/Notifications/IServiceDeskTicketRegistry.cs`, `src/AutoCert.App/Notifications/TableStorageServiceDeskTicketRegistry.cs` |
 | Email senders | `src/AutoCert.App/Notifications/GraphEmailSender.cs`, `src/AutoCert.App/Notifications/SmtpEmailSender.cs`, `src/AutoCert.App/Notifications/EmailSenderFactory.cs` |

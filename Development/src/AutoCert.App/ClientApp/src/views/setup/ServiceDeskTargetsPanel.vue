@@ -5,12 +5,14 @@ import type { ProviderFieldValue, SettingsCatalog, ServiceDeskTargetSummary, Web
 import ServiceDeskTargetDialog from '@/components/ServiceDeskTargetDialog.vue';
 import SettingsCardList from '@/components/SettingsCardList.vue';
 import type { SettingsCardItem } from '@/components/SettingsCardList.vue';
+import { useNotificationTest } from '@/composables/useNotificationTest';
 import { newEntryId, upsertById, useSettingsSave } from '@/composables/useSettingsSave';
 
 const props = defineProps<{ targets: ServiceDeskTargetSummary[]; catalog: SettingsCatalog | null }>();
 const emit = defineEmits<{ saved: [message: string]; failed: [message: string] }>();
 
 const { saving, save } = useSettingsSave(emit);
+const { testing, test } = useNotificationTest(emit, 'serviceDesk');
 
 const targets = ref<ServiceDeskTargetSummary[]>([]);
 const showDialog = ref(false);
@@ -119,16 +121,21 @@ function handleRemove(id: string) {
     add-label="Add service desk"
     empty-text='No service desks configured yet. Click "Add service desk" to configure the first one.'
     :items="items"
-    :busy="saving"
+    :busy="saving || testing"
+    testable
+    @test="test"
     @add="openDialog()"
     @edit="openDialog"
     @remove="handleRemove"
   >
     <template #help>
-      Opens a ticket when certificates are issued/renewed/distributed, when Entra ID credentials are
-      rotated, or when a newer AutoCert version is released — alongside any webhook or e-mail
-      notification. Configure several service desks to route different events to different
-      destinations, each with its own credentials.
+      Opens a ticket when a certificate is issued/renewed or fails, when an automation fails to update
+      a certificate on its target, when Entra ID credentials are rotated, or when a newer AutoCert
+      version is released — alongside any webhook or e-mail notification. Configure several service
+      desks to route different events to different destinations, each with its own credentials.
+      "Send test" creates a real ticket (and closes it again where the service desk allows) so you can
+      see that the connection works; it tests the configuration the app is running with, so restart
+      the app after saving first.
     </template>
   </SettingsCardList>
 

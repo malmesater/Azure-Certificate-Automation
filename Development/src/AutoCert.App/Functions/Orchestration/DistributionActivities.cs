@@ -137,8 +137,8 @@ public partial class DistributionActivities(
     [LoggerMessage(LogLevel.Information, "Distribution succeeded. TargetId: {TargetId}. DurationMs: {DurationMs}")]
     private static partial void LogDistributionSucceeded(ILogger logger, string targetId, double durationMs);
 
-    [LoggerMessage(LogLevel.Information, "Distribution skipped. TargetId: {TargetId}")]
-    private static partial void LogDistributionSkipped(ILogger logger, string targetId);
+    [LoggerMessage(LogLevel.Information, "Distribution skipped. TargetId: {TargetId}. Reason: {Reason}")]
+    private static partial void LogDistributionSkipped(ILogger logger, string targetId, string reason);
 
     [LoggerMessage(LogLevel.Warning, "Distribution failed. TargetId: {TargetId}. Error: {Error}")]
     private static partial void LogDistributionFailed(ILogger logger, string targetId, string error);

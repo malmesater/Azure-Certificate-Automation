@@ -17,7 +17,7 @@ public class WebhookTargetSummary
     [JsonPropertyName("label")]
     public string? Label { get; set; }
 
-    // Subset of Completed, Failed, UpdateAvailable, CredentialRotated, CredentialRotationFailed.
+    // Subset of Completed, Failed, AutomationFailed, CredentialRotated, CredentialRotationFailed, UpdateAvailable.
     [JsonPropertyName("events")]
     public IReadOnlyList<string> Events { get; set; } = [];
 

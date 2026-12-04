@@ -35,6 +35,7 @@ internal static class NotificationServiceCollectionExtensions
             provider.GetRequiredService<IOptions<EmailOptions>>().Value,
             provider.GetRequiredService<GraphServiceClient>()));
         services.AddSingleton<EmailInvoker>();
+        services.AddSingleton<NotificationTestService>();
 
         return services;
     }

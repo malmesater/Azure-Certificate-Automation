@@ -54,7 +54,7 @@ public class EmailRecipientGroupSummary
     [JsonPropertyName("recipients")]
     public IReadOnlyList<string> Recipients { get; set; } = [];
 
-    // Subset of Completed, Failed, UpdateAvailable, CredentialRotated, CredentialRotationFailed.
+    // Subset of Completed, Failed, AutomationFailed, CredentialRotated, CredentialRotationFailed, UpdateAvailable.
     [JsonPropertyName("events")]
     public IReadOnlyList<string> Events { get; set; } = [];
 }

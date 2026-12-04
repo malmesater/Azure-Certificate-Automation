@@ -177,4 +177,56 @@ internal class SlackPayloadBuilder : IWebhookPayloadBuilder
             }
         };
     }
+
+    public object BuildTest(string message)
+    {
+        return new
+        {
+            username = "AutoCert",
+            attachments = new[]
+            {
+                new
+                {
+                    text = $"Test message: {message}",
+                    color = "good"
+                }
+            }
+        };
+    }
+
+    public object BuildAutomationFailed(string certificateName, string targetType, string targetName, string error)
+    {
+        return new
+        {
+            username = "AutoCert",
+            attachments = new[]
+            {
+                new
+                {
+                    text = "Failed to update the certificate on an automation target.",
+                    color = "danger",
+                    fields = new object[]
+                    {
+                        new
+                        {
+                            title = "Certificate",
+                            value = certificateName,
+                            @short = true
+                        },
+                        new
+                        {
+                            title = "Target",
+                            value = $"{targetName} ({targetType})",
+                            @short = true
+                        },
+                        new
+                        {
+                            title = "Error",
+                            value = error
+                        }
+                    }
+                }
+            }
+        };
+    }
 }

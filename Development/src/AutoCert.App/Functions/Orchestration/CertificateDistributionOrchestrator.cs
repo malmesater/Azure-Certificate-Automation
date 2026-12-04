@@ -50,7 +50,7 @@ public partial class CertificateDistributionOrchestrator
         // with a conflict or silently overwrite the other's change.
         var tasks = targets
             .GroupBy(ResourceKey)
-            .Select(group => DistributeResourceTargetsAsync(context, distributionContext, group.ToList(), _retryPolicy))
+            .Select(group => DistributeResourceTargetsAsync(context, logger, distributionContext, group.ToList(), _retryPolicy))
             .ToList();
         var results = (await Task.WhenAll(tasks)).SelectMany(groupResults => groupResults).ToList();
 
@@ -60,8 +60,68 @@ public partial class CertificateDistributionOrchestrator
 
         LogFanInSummary(logger, input.CertificateName, succeeded, skipped, failed);
 
+        await NotifyAutomationOutcomesAsync(context, logger, input.CertificateName, targets, results);
+
         return results;
     }
+
+    /// <summary>
+    /// Tells the notification channels how each automation went: a failure opens a ticket and
+    /// notifies, a success (or "nothing to do") closes the ticket an earlier failure opened. Never
+    /// throws — a broken notification channel must not change the distribution's own result.
+    /// </summary>
+    private static async Task NotifyAutomationOutcomesAsync(
+        TaskOrchestrationContext context,
+        ILogger logger,
+        string certificateName,
+        IReadOnlyList<DistributionTarget> targets,
+        IReadOnlyList<DistributionResult> results)
+    {
+        var notifications = new List<Task>();
+
+        foreach (var result in results)
+        {
+            var target = targets.FirstOrDefault(candidate => candidate.Id == result.TargetId);
+
+            if (target is null)
+            {
+                continue;
+            }
+
+            var targetName = string.IsNullOrWhiteSpace(target.ResourceName) ? target.Id : target.ResourceName;
+
+            switch (result.Outcome)
+            {
+                case DistributionOutcome.Failed:
+                    notifications.Add(context.CallActivityAsync(
+                        nameof(WebhookActivities.SendAutomationFailedEvent),
+                        new AutomationNotificationInput(certificateName, target.Id, target.TargetType, targetName, Truncate(result.Error, MaxNotificationErrorLength))));
+                    break;
+
+                case DistributionOutcome.Succeeded or DistributionOutcome.Skipped:
+                    notifications.Add(context.CallActivityAsync(
+                        nameof(WebhookActivities.SendAutomationRecovered),
+                        new AutomationNotificationInput(certificateName, target.Id, target.TargetType, targetName)));
+                    break;
+            }
+        }
+
+        try
+        {
+            await Task.WhenAll(notifications);
+        }
+        catch (Exception ex)
+        {
+            LogAutomationNotificationFailed(logger, ex, certificateName);
+        }
+    }
+
+    // A distributor's error can carry a whole ARM/JSON response body; a ticket or chat message
+    // needs the gist, not all of it.
+    private const int MaxNotificationErrorLength = 800;
+
+    private static string? Truncate(string? value, int maxLength) =>
+        value is { } text && text.Length > maxLength ? string.Concat(text.AsSpan(0, maxLength), "…") : value;
 
     /// <summary>Identifies the Azure resource a target updates — targets with the same key must not run concurrently.</summary>
     private static string ResourceKey(DistributionTarget target)
@@ -69,6 +129,7 @@ public partial class CertificateDistributionOrchestrator
 
     private static async Task<IReadOnlyList<DistributionResult>> DistributeResourceTargetsAsync(
         TaskOrchestrationContext context,
+        ILogger logger,
         DistributionContext distributionContext,
         IReadOnlyList<DistributionTarget> resourceTargets,
         RetryPolicy retryPolicy)
@@ -77,11 +138,77 @@ public partial class CertificateDistributionOrchestrator
 
         foreach (var target in resourceTargets)
         {
-            results.Add(await DistributeAndWaitAsync(context, distributionContext, target, retryPolicy));
+            results.Add(await DistributeWithRetryAsync(context, logger, distributionContext, target, retryPolicy));
         }
 
         return results;
     }
+
+    /// <summary>
+    /// Runs a target to a terminal outcome and, when that outcome is a failure that usually clears
+    /// by itself (Azure answering 409 "still processing", 429, 503, …), waits and tries again a
+    /// couple of times before giving up. Only the final outcome reaches the notification channels,
+    /// so a conflict that sorts itself out does not open a ticket.
+    /// </summary>
+    private static async Task<DistributionResult> DistributeWithRetryAsync(
+        TaskOrchestrationContext context,
+        ILogger logger,
+        DistributionContext distributionContext,
+        DistributionTarget target,
+        RetryPolicy retryPolicy)
+    {
+        var result = await DistributeAndWaitAsync(context, distributionContext, target, retryPolicy);
+
+        foreach (var delay in s_transientRetryDelays)
+        {
+            if (result.Outcome != DistributionOutcome.Failed || !IsTransientFailure(result.Error))
+            {
+                break;
+            }
+
+            LogTransientRetry(logger, target.Id, delay, result.Error ?? string.Empty);
+
+            await context.CreateTimer(context.CurrentUtcDateTime.Add(delay), CancellationToken.None);
+
+            result = await DistributeAndWaitAsync(context, distributionContext, target, retryPolicy);
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// True for failures that say "not right now" rather than "no": a resource busy with an earlier
+    /// operation (409, such as the Arc Key Vault extension still installing), throttling (429) and a
+    /// temporarily unavailable service (503/504). A distributor reports these as text, so it is the
+    /// text that is matched.
+    /// </summary>
+    internal static bool IsTransientFailure(string? error)
+    {
+        if (string.IsNullOrWhiteSpace(error))
+        {
+            return false;
+        }
+
+        return s_transientMarkers.Any(marker => error.Contains(marker, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static readonly string[] s_transientMarkers =
+    [
+        "Status: 409",
+        "(Conflict)",
+        "HCRP409",
+        "still processing",
+        "Status: 429",
+        "(Too Many Requests)",
+        "Status: 503",
+        "(Service Unavailable)",
+        "Status: 504",
+        "(Gateway Timeout)"
+    ];
+
+    // Waits between the retries. Long enough for a busy Arc extension to finish; the first retry
+    // comes after two minutes, the second after five.
+    private static readonly TimeSpan[] s_transientRetryDelays = [TimeSpan.FromMinutes(2), TimeSpan.FromMinutes(5)];
 
     /// <summary>
     /// Runs one target's <see cref="DistributionActivities.DistributeToTarget"/> attempt to a
@@ -150,6 +277,12 @@ public partial class CertificateDistributionOrchestrator
 
     [LoggerMessage(LogLevel.Information, "Distribution fan-out started. CertificateName: {CertificateName}. TargetCount: {TargetCount}")]
     private static partial void LogFanOut(ILogger logger, string certificateName, int targetCount);
+
+    [LoggerMessage(LogLevel.Warning, "Distribution failed with an error that usually clears by itself; trying again. TargetId: {TargetId}. WaitingFor: {Delay}. Error: {Error}")]
+    private static partial void LogTransientRetry(ILogger logger, string targetId, TimeSpan delay, string error);
+
+    [LoggerMessage(LogLevel.Warning, "Sending the automation notifications threw an exception and was ignored. CertificateName: {CertificateName}")]
+    private static partial void LogAutomationNotificationFailed(ILogger logger, Exception exception, string certificateName);
 
     [LoggerMessage(LogLevel.Information, "Distribution fan-in completed. CertificateName: {CertificateName}. Succeeded: {Succeeded}. Skipped: {Skipped}. Failed: {Failed}")]
     private static partial void LogFanInSummary(ILogger logger, string certificateName, int succeeded, int skipped, int failed);

@@ -1,6 +1,7 @@
 using AutoCert.App.Models;
 using AutoCert.App.Services;
 
+using Azure;
 using Azure.Functions.Worker.Extensions.HttpApi;
 
 using Microsoft.AspNetCore.Http;
@@ -39,7 +40,16 @@ public partial class UpdateSettings(
         }
         catch (ArgumentException ex)
         {
-            return BadRequest(ex.Message);
+            return BadRequest(new { message = ex.Message });
+        }
+        catch (RequestFailedException ex)
+        {
+            // Azure refused the write to the Function App's own settings (a name it does not allow,
+            // a missing role, a conflicting change). Say so, rather than letting it surface as an
+            // opaque HTTP 500 whose reason is only in the logs.
+            LogSettingsUpdateRejected(logger, ex, ex.Status);
+
+            return StatusCode(StatusCodes.Status502BadGateway, new { message = ArmErrorMessage.Describe(ex) });
         }
 
         LogSettingsUpdated(logger, request.DnsProviderType ?? "(none)");
@@ -51,6 +61,9 @@ public partial class UpdateSettings(
                 : "Settings saved. Restart the app to apply the new configuration."
         });
     }
+
+    [LoggerMessage(LogLevel.Warning, "Azure rejected the settings update. Status: {Status}")]
+    private static partial void LogSettingsUpdateRejected(ILogger logger, Exception exception, int status);
 
     [LoggerMessage(LogLevel.Information, "Settings updated. DnsProviderType: {DnsProviderType}")]
     private static partial void LogSettingsUpdated(ILogger logger, string dnsProviderType);

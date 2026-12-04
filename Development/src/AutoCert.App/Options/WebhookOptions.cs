@@ -61,7 +61,10 @@ public enum WebhookEvents
     UpdateAvailable = 4,
     CredentialRotated = 8,
     CredentialRotationFailed = 16,
-    All = Completed | Failed | UpdateAvailable | CredentialRotated | CredentialRotationFailed
+
+    /// <summary>Pushing a certificate to one of the registered automation targets (a machine, App Service, gateway, ...) failed.</summary>
+    AutomationFailed = 32,
+    All = Completed | Failed | UpdateAvailable | CredentialRotated | CredentialRotationFailed | AutomationFailed
 }
 
 public enum WebhookPayloadType

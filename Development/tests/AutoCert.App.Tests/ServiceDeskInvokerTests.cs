@@ -204,6 +204,92 @@ public sealed class ServiceDeskInvokerTests
         Assert.Single(resolver.Client.ClosedTickets);
     }
 
+    // Automation failures — one ticket per target, closed when that target recovers.
+
+    [Fact]
+    public async Task SendAutomationFailedEventAsync_WhenConfigured_CreatesAHighUrgencyTicketNamingTheTarget()
+    {
+        var resolver = new RecordingResolver();
+        var invoker = CreateInvoker(resolver, new InMemoryTicketRegistry(), Target("a", "Zammad"));
+
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "HCRP409");
+
+        var ticket = Assert.Single(resolver.Client.CreatedTickets);
+        Assert.Equal(ServiceDeskUrgency.High, ticket.Urgency);
+        Assert.Contains("mint-rdgw001", ticket.Subject, StringComparison.Ordinal);
+        Assert.Contains("HCRP409", ticket.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SendAutomationFailedEventAsync_WhenTheTargetIsNotSubscribed_DoesNotCreateATicket()
+    {
+        var resolver = new RecordingResolver();
+        var invoker = CreateInvoker(resolver, new InMemoryTicketRegistry(), Target("a", "Zammad", WebhookEvents.Failed));
+
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom");
+
+        Assert.Empty(resolver.Client.CreatedTickets);
+    }
+
+    [Fact]
+    public async Task SendAutomationFailedEventAsync_ForTheSameTargetAgain_OpensOneTicketOnly()
+    {
+        var resolver = new RecordingResolver();
+        var invoker = CreateInvoker(resolver, new InMemoryTicketRegistry(), Target("a", "Zammad"));
+
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom");
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom again");
+
+        Assert.Single(resolver.Client.CreatedTickets);
+    }
+
+    [Fact]
+    public async Task SendAutomationFailedEventAsync_ForADifferentTarget_OpensItsOwnTicket()
+    {
+        var resolver = new RecordingResolver();
+        var invoker = CreateInvoker(resolver, new InMemoryTicketRegistry(), Target("a", "Zammad"));
+
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom");
+        await invoker.SendAutomationFailedEventAsync("desktop-com", "target-2", "arc.linux.nginx", "mcl-unifi001", "boom");
+
+        Assert.Equal(2, resolver.Client.CreatedTickets.Count);
+    }
+
+    [Fact]
+    public async Task SendAutomationRecoveredAsync_ClosesTheOpenTicketEvenWhenTheTargetIsNotSubscribed()
+    {
+        var resolver = new RecordingResolver();
+        var registry = new InMemoryTicketRegistry();
+        var subscribed = CreateInvoker(resolver, registry, Target("a", "Zammad"));
+
+        await subscribed.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom");
+
+        // Same registry, but the target now listens to something else: the open ticket must still clear.
+        var unsubscribed = CreateInvoker(resolver, registry, Target("a", "Zammad", WebhookEvents.Failed));
+
+        await unsubscribed.SendAutomationRecoveredAsync("desktop-com", "target-1", "mint-rdgw001");
+
+        var closed = Assert.Single(resolver.Client.ClosedTickets);
+        Assert.Contains("closed automatically", closed.Note, StringComparison.Ordinal);
+
+        // The record is gone, so a later failure is reported again.
+        await subscribed.SendAutomationFailedEventAsync("desktop-com", "target-1", "arc.windows", "mint-rdgw001", "boom");
+
+        Assert.Equal(2, resolver.Client.CreatedTickets.Count);
+    }
+
+    [Fact]
+    public async Task SendAutomationRecoveredAsync_WithNoOpenTicket_DoesNothing()
+    {
+        var resolver = new RecordingResolver();
+        var invoker = CreateInvoker(resolver, new InMemoryTicketRegistry(), Target("a", "Zammad"));
+
+        await invoker.SendAutomationRecoveredAsync("desktop-com", "target-1", "mint-rdgw001");
+
+        Assert.Empty(resolver.Client.CreatedTickets);
+        Assert.Empty(resolver.Client.ClosedTickets);
+    }
+
     [Fact]
     public async Task SendUpdateAvailableEventAsync_ForTheSameRelease_OpensOneTicketOnly()
     {

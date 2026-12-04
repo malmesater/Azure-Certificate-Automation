@@ -257,6 +257,42 @@ other fields) to restart immediately; this is what the "Restart service now" but
 sends. Without it, several settings changes can be saved in a row and applied with a single
 restart (~30 seconds downtime) instead of one per change.
 
+**Errors:** An invalid value (for example a service desk target id with characters Azure does not
+allow in an app setting name) returns `400` with `{ "message": "…" }`. When Azure itself refuses the
+write to the Function App's settings, the answer is `502` with the reason Azure gave, for example
+`{ "message": "Azure rejected the change (HTTP 400): AppSetting with name '…' is not allowed." }`.
+A `403` from Azure adds that the app's managed identity needs the Website Contributor role on the
+Function App.
+
+**Access control:** Requires `AutoCert.Admin` app role (if enabled)
+
+---
+
+### Send a Notification Test
+
+```http
+POST /api/notifications/test
+Content-Type: application/json
+
+{
+  "channel": "serviceDesk",
+  "id": "49c0452c715f46cdbf0549a587d83685"
+}
+```
+
+`channel` is `webhook`, `serviceDesk` or `email`; `id` is the webhook target, service desk target or
+e-mail recipient group (blank for `email` means every group). Sends one real test message through
+that saved target.
+
+**Response (200):**
+```json
+{ "ok": true, "message": "Ticket 4711 was created and closed again." }
+```
+
+A failing target also answers `200`, with `"ok": false` and what the other end said. The test uses
+the configuration the app is running with, so a target saved but not yet restarted into reports that
+it is not part of the running configuration.
+
 **Access control:** Requires `AutoCert.Admin` app role (if enabled)
 
 ---

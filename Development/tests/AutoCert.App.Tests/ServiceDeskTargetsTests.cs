@@ -228,7 +228,7 @@ public sealed class ServiceDeskTargetsTests
                 Id = id,
                 ProviderKey = providerKey,
                 BaseUrl = baseUrl,
-                Events = events ?? ["Completed", "Failed", "UpdateAvailable", "CredentialRotated", "CredentialRotationFailed"],
+                Events = events ?? ["Completed", "Failed", "UpdateAvailable", "CredentialRotated", "CredentialRotationFailed", "AutomationFailed"],
                 Fields = fields
             }
         };

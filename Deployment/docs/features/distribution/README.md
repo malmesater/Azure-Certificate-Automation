@@ -50,8 +50,16 @@ per-target reference.
   (Durable Functions) fetch every enabled target for a certificate name,
   call the matching distributor **with a retry policy** (3 attempts, 10s
   base, 2.0 backoff) since these ARM/run-command calls are idempotent, and
-  persist each target's last-run outcome. A failed run sends a webhook
-  notification (see [../notifications/README.md](../notifications/README.md)).
+  persist each target's last-run outcome.
+- **Transient failures are retried.** A target that fails with an error that usually clears by
+  itself — Azure answering 409 "still processing" (for example the Arc Key Vault extension still
+  installing an earlier change), 429, 503 or 504 — is tried again after two minutes and, if it still
+  fails, after five more. Any other failure is final straight away.
+- **Failures are reported.** Once a target's final outcome is a failure, the `AutomationFailed`
+  event goes to every webhook, e-mail group and service desk that has chosen it, and a target that
+  is fine again closes the ticket the failure opened (see
+  [../notifications/README.md](../notifications/README.md)). The log line for a skipped target
+  says why it was skipped (`Distribution skipped. … Reason: …`).
 - Custom-domain auto-bind (App Service / Front Door / Container Apps / API Management) provisions the DNS
   verification records itself against whichever DNS zone the bot has
   access to — see each target's setup guide under
