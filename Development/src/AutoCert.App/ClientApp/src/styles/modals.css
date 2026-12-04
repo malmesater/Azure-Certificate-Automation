@@ -1,0 +1,53 @@
+/* Modal dialogs and their advanced-section disclosure. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 3rem 1rem;
+  overflow-y: auto;
+  /* Must render above .drawer-shell (z-index: 30) — the "manage rotation"
+     dialog is opened from a button inside the details drawer, so both are
+     mounted at the same time. Previously this was z-index: 20, which put the
+     dialog visually BEHIND the still-open drawer: clicks meant for the dialog
+     landed on the drawer's full-viewport scrim instead, closing the drawer. */
+  z-index: 40;
+}
+
+.modal {
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-3);
+  padding: var(--space-5);
+  width: 100%;
+  max-width: 520px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.modal h2 {
+  margin-top: 0;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  margin-top: var(--space-5);
+}
+
+.advanced-toggle {
+  display: block;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+}
+
+.advanced-section {
+  border-left: 2px solid var(--border);
+  padding-left: var(--space-4);
+  margin-bottom: var(--space-4);
+}

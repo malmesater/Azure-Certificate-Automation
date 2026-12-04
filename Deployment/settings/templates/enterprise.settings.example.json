@@ -1,0 +1,69 @@
+{
+  "_comment": "Enterprise deployment mode (Phase 20). Everything in the 'enterprise' object below is IGNORED unless you deploy with 'Deployment/Deploy.ps1 -Enterprise', which sets enterprise.enabled to true for that deployment only — the default value stays false, so a plain 'az deployment sub create' against Deployment/infrastructure/main.bicep always produces the standard, unchanged deployment. When -Enterprise IS passed, every field marked MANDATORY below must be filled in; Deploy.ps1 validates them all up front and lists every missing one at once before it calls Azure. NEVER put a secret in this file (same rule as entraid.settings.json). Enterprise mode aligns the deployment with the Azure Well-Architected Framework (https://azure.microsoft.com/en-us/solutions/well-architected) and Enterprise Scale landing zones (https://github.com/Azure/Enterprise-Scale/wiki/What-is-Enterprise-Scale). See docs/enterprise/README.md.",
+
+  "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets that must already exist inside it — it never creates, updates or deletes anything on the VNet itself, so no Network Contributor grant on the VNet is needed. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
+
+  "_privateDnsZones_comment": "MANDATORY in Enterprise mode when mode is 'existing' (resourceGroup + the five zone names must be filled in). In an Enterprise Scale landing zone the Private DNS zones normally live centrally in the connectivity subscription, owned by the platform team — but a landing zone is not always fully built out yet. So mode 'existing' now means 'these are the zones this deployment uses', not 'these must already exist': Deployment/Deploy.ps1 -Enterprise checks each of the five zones during preflight, and for any that do not already exist in 'resourceGroup' it creates the zone AND links it to the VNet (network.vnet above) as part of the same deployment — zones/links that already exist are left untouched and simply referenced, exactly as before. Creating a zone needs Private DNS Zone Contributor (or Contributor) on 'resourceGroup'; creating the VNet link additionally needs join permission on the VNet itself (Network Contributor, or a custom role granting Microsoft.Network/virtualNetworks/join/action) — ask the platform team for that scope if this deployment's identity does not already have it. mode 'policy' means an Azure Policy DeployIfNotExists assignment owns the DNS registration instead — this deployment then creates the private endpoints WITHOUT any zone group and leaves the records (and zone/link creation) to the policy; in that case only 'mode' matters and the rest of this section is ignored. The five zone names are pre-filled with Azure's standard public-cloud values and normally need no change; override them only for a sovereign cloud (e.g. privatelink.vaultcore.azure.cn). Set 'subscriptionId' only if the zones live (or should be created) in a different subscription than the bot deployment. Unlike network.vnet's subnets, 'resourceGroup' has no auto-default to the bot's own resource group — this section is meant to point at a specific, deliberately-chosen central location, so name it explicitly.",
+
+  "_monitoring_comment": "'logAnalyticsWorkspaceResourceId' is OPTIONAL: the full ARM resource ID of a platform-owned Log Analytics workspace every diagnostic setting should write to. Leave it empty (the default) and this deployment creates its own new workspace instead — 'resourceGroup'/'subscriptionId' below control where that new workspace lands (both empty, the default, means the bot's own resource group and subscription; fill them in to place it centrally instead, e.g. a hub/connectivity subscription), and 'createResourceGroup' (default true) controls whether this deployment is allowed to create that resource group if it doesn't exist yet — set it false if the platform team vends the resource group instead. Fill in 'logAnalyticsWorkspaceResourceId' instead when you already have a shared/hub workspace to attach to; Deployment/Deploy.ps1 -Enterprise then references it exactly as before (createNew forced false) and 'resourceGroup'/'subscriptionId'/'createResourceGroup' are ignored. 'diagnosticsRetentionDays' documents the retention the workspace is expected to enforce (retention is a workspace-level setting the platform team owns; this value is used for the deployment's own resource-level settings and reported in the deployment summary). For alerts, supply EITHER 'actionGroupResourceId' (an existing action group, the normal enterprise case) OR one or more 'alertEmails' (the deployment then creates a minimal action group of its own — already auto-create by default, no change needed here). Both empty means alert rules are still deployed but have no receiver — Deploy.ps1 warns about this rather than failing, since the Phase 19 notification channels (webhook/service desk/e-mail) may already cover it.",
+
+  "_identity_comment": "Optional. Enterprise mode runs the Function App on a USER-assigned managed identity rather than the system-assigned one the standard deployment uses, for two reasons. First, ordering: with shared keys disabled the app authenticates to its own storage with an identity, and that is configured in the same resource body that creates the app — a system-assigned principal does not exist yet at that point, so its role assignments can only be made afterwards, leaving a window where the Functions host starts and cannot read its deployment container. Second, lifecycle: a system-assigned principal ID dies with the app, and this bot's identity carries an unusual amount of state — role assignments across DNS zones, App Services, Front Door profiles, Application Gateways, Arc machines, VMs, Key Vault and release storage (often in other resource groups and subscriptions), admin-consented Graph permissions, and Owner membership on every Entra object it rotates. Leave 'userAssignedIdentityResourceId' empty (the default, recommended) to have the deployment create and manage the identity itself; set it to the full ARM resource ID of an existing user-assigned managed identity when your organisation provisions identities centrally. MIGRATION NOTE: switching an EXISTING deployment to Enterprise mode changes the principal the bot runs as. The deployment creates the new role assignments automatically, but the old system-assigned ones are left behind (they are not deleted — clean them up yourself), and two things it cannot do for you: Microsoft Graph admin consent must be granted again on the new identity, and the bot must be added as Owner again on every Entra object it rotates. See docs/ACCESS.md.",
+
+  "_authentication_comment": "MANDATORY in Enterprise mode. Without this the bot's entire HTTP API is anonymous — every endpoint under Functions/Http is AuthorizationLevel.Anonymous, so anyone who can reach the app can issue, revoke and redistribute certificates and rotate Entra credentials. Enterprise mode fixes that with App Service Authentication ('Easy Auth') in front of the app plus the bot's own app-role checks (Services/AppRoleService.cs). Create an Entra ID app registration for the web UI (Deployment/Pre-install.ps1 does this, including the five active app roles — AutoCert.Reader, .CertificateContributor, .DistributionContributor, .Admin, .EntraIDContributor (see Deployment/docs/setup/enterprise/app-roles.json; a sixth, .RevokeCertificate, is retired/disabled) — the SAME script and app registration shape the standard deployment path uses too, see default.settings.json's own authentication section), then put its Directory (tenant) ID in 'tenantId' and its Application (client) ID in 'clientId'. This is a DIFFERENT app registration from entraid.settings.json's reader/sub-tenant apps, which are about Microsoft Graph access, not about who may operate the bot. 'allowedAudiences' is optional and normally left empty (the client ID and its api://<clientId> form are accepted automatically); add entries only when a separate API audience is in play. 'requireAppRoles' should stay true — setting it false lets ANY authenticated user in the tenant operate the bot, which is authentication without authorization.",
+
+  "_dataProtection_comment": "Resilience and recovery defaults for Enterprise mode, aligned with the Well-Architected Framework's Reliability and Security pillars. 'storageSku' defaults to zone-redundant Standard_ZRS instead of the standard deployment's Standard_LRS. MIGRATION NOTE: Azure does not allow changing storage redundancy in place between locally- and zone-redundant, so an EXISTING deployment moving to Enterprise mode must either set this back to the SKU its storage account already has (Standard_LRS for anything deployed before Enterprise mode existed), or migrate the account separately first. Deploy.ps1 checks this up front and tells you which it is, rather than letting the deployment fail preflight with an unexplained 'Values for request parameters are invalid: sku'. Zone redundancy is only free of charge on a NEW deployment. 'keyVaultSku' defaults to 'premium' (HSM-backed keys available); use 'standard' if you do not need HSM protection. 'enablePurgeProtection' is IRREVERSIBLE once a vault has it — a purge-protected vault (and its deleted secrets) cannot be permanently removed until the soft-delete retention window expires, which is exactly the point, but it also means you cannot recreate the vault under the same name during that window. Because of that, Deploy.ps1 refuses to run with purge protection enabled unless you also pass -AcceptPurgeProtection (a switch rather than an interactive prompt, so the deployment stays scriptable); set this field to false if you do not want it. These settings apply ONLY to a Key Vault this deployment creates; a bring-your-own vault referenced through default.settings.json is never modified.",
+
+  "enterprise": {
+    "enabled": false,
+
+    "network": {
+      "vnet": {
+        "subscriptionId": "",
+        "resourceGroup": "",
+        "name": ""
+      },
+      "integrationSubnetName": "snet-app",
+      "privateEndpointSubnetName": "",
+      "routeAllTrafficThroughVnet": true
+    },
+
+    "privateDnsZones": {
+      "mode": "existing",
+      "subscriptionId": "",
+      "resourceGroup": "",
+      "sites": "privatelink.azurewebsites.net",
+      "vault": "privatelink.vaultcore.azure.net",
+      "blob": "privatelink.blob.core.windows.net",
+      "queue": "privatelink.queue.core.windows.net",
+      "table": "privatelink.table.core.windows.net"
+    },
+
+    "monitoring": {
+      "logAnalyticsWorkspaceResourceId": "",
+      "resourceGroup": "",
+      "subscriptionId": "",
+      "createResourceGroup": false,
+      "diagnosticsRetentionDays": 365,
+      "actionGroupResourceId": "",
+      "alertEmails": []
+    },
+
+    "identity": {
+      "userAssignedIdentityResourceId": ""
+    },
+
+    "authentication": {
+      "tenantId": "",
+      "clientId": "",
+      "allowedAudiences": [],
+      "requireAppRoles": true
+    },
+
+    "dataProtection": {
+      "storageSku": "Standard_ZRS",
+      "keyVaultSku": "premium",
+      "enablePurgeProtection": true,
+      "softDeleteRetentionInDays": 90
+    }
+  }
+}

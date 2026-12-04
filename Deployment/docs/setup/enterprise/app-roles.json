@@ -1,0 +1,50 @@
+[
+  {
+    "id": "a768c625-5815-4d54-960e-8aaf43399805",
+    "value": "AutoCert.Reader",
+    "displayName": "Reader",
+    "description": "View-only access to certificates, distribution targets, Entra ID credential targets, DNS zones, and settings. Any of the other roles already includes read access to the resource it manages.",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": true
+  },
+  {
+    "id": "b41dd696-974d-4464-8ee6-da878ce9fba0",
+    "value": "AutoCert.CertificateContributor",
+    "displayName": "Certificate Contributor",
+    "description": "Can request new certificates, trigger renewals, and revoke certificates.",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": true
+  },
+  {
+    "id": "661bd82a-3c23-41bf-b6b6-a74e7f817e99",
+    "value": "AutoCert.RevokeCertificate",
+    "displayName": "Revoke Certificate (retired)",
+    "description": "Retired — merged into Certificate Contributor. Kept disabled, not removed, because Graph rejects deleting a role with existing assignments; do not assign this role to anything new.",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": false
+  },
+  {
+    "id": "4de1f604-32b4-473a-a624-bc02dbf1e924",
+    "value": "AutoCert.DistributionContributor",
+    "displayName": "Distribution Contributor",
+    "description": "Can add, edit, and remove certificate distribution targets, and request new certificates and trigger renewals (but not revoke).",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": true
+  },
+  {
+    "id": "e0cbc1d7-dc5f-49c4-9d87-3cb19fcc1db5",
+    "value": "AutoCert.Admin",
+    "displayName": "Admin",
+    "description": "Full access to everything: certificates, distribution targets, Entra ID credentials, and the bot's own settings. If you can change the automation's settings, you are an admin.",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": true
+  },
+  {
+    "id": "5f6a66f8-5bb0-46ab-bc94-7e7901956f4c",
+    "value": "AutoCert.EntraIDContributor",
+    "displayName": "EntraID Contributor",
+    "description": "Can add, edit, remove, and rotate Entra ID App Registration / Enterprise Application secrets and certificates, and view existing certificates.",
+    "allowedMemberTypes": ["User", "Application"],
+    "isEnabled": true
+  }
+]

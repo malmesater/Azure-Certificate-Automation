@@ -1,0 +1,113 @@
+/* Status badges and pills, empty states, version footer. */
+
+/* --- Legacy badge (kept for back-compat; StatusPill is the new shared badge) --- */
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+}
+
+.badge__dot {
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: 999px;
+  background: currentcolor;
+}
+
+.badge.valid {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.badge.warning {
+  color: var(--warning);
+  background: var(--warning-bg);
+}
+
+.badge.expired,
+.badge.failed {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.badge.disabled,
+.badge.waiting {
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--border);
+}
+
+/* --- StatusPill (shared dumb badge, tier-driven) --- */
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  line-height: 1.3;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.status-pill.tier-valid,
+.status-pill.tier-scheduled,
+.status-pill.tier-active {
+  color: var(--status-valid);
+  background: var(--status-valid-bg);
+  border-color: var(--status-valid-border);
+}
+
+.status-pill.tier-warning,
+.status-pill.tier-attention {
+  color: var(--status-warning);
+  background: var(--status-warning-bg);
+  border-color: var(--status-warning-border);
+}
+
+.status-pill.tier-failed,
+.status-pill.tier-expired {
+  color: var(--status-failed);
+  background: var(--status-failed-bg);
+  border-color: var(--status-failed-border);
+}
+
+.status-pill.tier-info,
+.status-pill.tier-pending {
+  color: var(--status-info);
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+}
+
+.status-pill.tier-muted,
+.status-pill.tier-neutral,
+.status-pill.tier-disabled,
+.status-pill.tier-waiting {
+   color: var(--status-muted);
+   background: var(--status-muted-bg);
+   border-color: var(--status-muted-border);
+}
+
+.status-pill.tier-running,
+.badge.running {
+   color: var(--status-info);
+   background: var(--status-info-bg);
+   border-color: var(--status-info-border);
+}
+
+.empty-state {
+  color: var(--muted);
+  text-align: center;
+  padding: var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}

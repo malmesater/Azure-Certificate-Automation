@@ -1,0 +1,41 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.46.1.21595",
+      "templateHash": "16048521653420459938"
+    }
+  },
+  "parameters": {
+    "applicationGatewayResourceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Full ARM resource ID of the Azure Application Gateway to grant certificate-push access to."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Object ID of the managed identity that needs to push certificates to this gateway."
+      }
+    }
+  },
+  "variables": {
+    "networkContributorRoleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '4d97b98b-1d4f-4787-a291-c67834d212e7')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "scope": "[resourceId('Microsoft.Network/applicationGateways', last(split(parameters('applicationGatewayResourceId'), '/')))]",
+      "name": "[guid(resourceId('Microsoft.Network/applicationGateways', last(split(parameters('applicationGatewayResourceId'), '/'))), parameters('principalId'), variables('networkContributorRoleDefinitionId'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('networkContributorRoleDefinitionId')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "ServicePrincipal"
+      }
+    }
+  ]
+}

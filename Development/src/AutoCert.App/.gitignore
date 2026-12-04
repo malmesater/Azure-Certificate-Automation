@@ -1,0 +1,6 @@
+# Azure Functions local settings
+local.settings.json
+
+# .NET build output
+[Bb]in/
+[Oo]bj/

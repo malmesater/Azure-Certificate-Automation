@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AutoCert.Acme/AutoCert.Acme.csproj" />
+    <Project Path="src/AutoCert.App/AutoCert.App.csproj" />
+    <Project Path="src/AutoCert.Distribution/AutoCert.Distribution.csproj" />
+    <Project Path="src/AutoCert.Entra/AutoCert.Entra.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AutoCert.Acme.Tests/AutoCert.Acme.Tests.csproj" />
+    <Project Path="tests/AutoCert.App.Tests/AutoCert.App.Tests.csproj" />
+    <Project Path="tests/AutoCert.Distribution.Tests/AutoCert.Distribution.Tests.csproj" />
+  </Folder>
+</Solution>

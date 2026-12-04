@@ -1,0 +1,130 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json#",
+  "view": {
+    "kind": "Form",
+    "properties": {
+      "title": "Azure Certificate Automation",
+      "steps": [
+        {
+          "name": "basics",
+          "label": "Basics",
+          "elements": [
+            {
+              "name": "intro",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": true,
+              "options": {
+                "text": "Deploys AutoCert into its own resource group in the selected subscription: a Function App with the web UI, a Key Vault, a storage account and monitoring, running the latest published release. You choose the DNS provider and certificate authority afterwards, in the web UI.",
+                "link": {
+                  "label": "Quick start guide",
+                  "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/getting-started/quickstart.md"
+                }
+              }
+            },
+            {
+              "name": "resourceScope",
+              "type": "Microsoft.Common.ResourceScope",
+              "subscription": {
+                "constraints": {
+                  "validations": [
+                    {
+                      "permission": "Microsoft.Resources/subscriptions/resourceGroups/write",
+                      "message": "You need permission to create resource groups in this subscription."
+                    },
+                    {
+                      "permission": "Microsoft.Authorization/roleAssignments/write",
+                      "message": "You need permission to create role assignments (Owner, or Role Based Access Control Administrator) — the deployment grants AutoCert access to its own Key Vault and storage."
+                    }
+                  ]
+                }
+              },
+              "location": {
+                "label": "Region",
+                "toolTip": "The Azure region every resource is created in."
+              }
+            },
+            {
+              "name": "namingSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Resource names",
+              "elements": [
+                {
+                  "name": "namingInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": true,
+                  "options": {
+                    "text": "Names follow <prefix>-<type>-autocert-<region code>-01-<environment>, for example fabrikam-func-autocert-we-01-p. Function App and Key Vault names are global, so pick a prefix nobody else is likely to use."
+                  }
+                },
+                {
+                  "name": "customerPrefix",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Prefix",
+                  "toolTip": "Short code for your organisation, used at the start of every name.",
+                  "placeholder": "fabrikam",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z][a-z0-9]{1,7}$",
+                    "validationMessage": "2–8 lowercase letters and digits, starting with a letter."
+                  }
+                },
+                {
+                  "name": "regionCode",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Region code",
+                  "defaultValue": "sc",
+                  "toolTip": "A short token for the region, used in names only — for example sc for Sweden Central or we for West Europe.",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,3}$",
+                    "validationMessage": "1–3 lowercase letters and digits."
+                  }
+                },
+                {
+                  "name": "environment",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Environment",
+                  "defaultValue": "Production (p)",
+                  "toolTip": "The environment letter at the end of every name.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      { "label": "Production (p)", "value": "p" },
+                      { "label": "Test (t)", "value": "t" },
+                      { "label": "Development (d)", "value": "d" }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "afterDeployment",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Warning",
+                "text": "After the deployment, turn on sign-in for the web UI before you use it — until then it has no authentication. The guide shows how.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/getting-started/azure-setup.md#web-gui-rbac"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "kind": "Subscription",
+      "location": "[steps('basics').resourceScope.location.name]",
+      "subscriptionId": "[steps('basics').resourceScope.subscription.id]",
+      "parameters": {
+        "location": "[steps('basics').resourceScope.location.name]",
+        "namingOverrides": {
+          "customerPrefix": "[steps('basics').namingSection.customerPrefix]",
+          "regionCode": "[steps('basics').namingSection.regionCode]",
+          "environment": "[steps('basics').namingSection.environment]"
+        },
+        "appPackageUri": "https://github.com/malmesater/Azure-Certificate-Automation/releases/latest/download/autocert.zip",
+        "channel": "stable"
+      }
+    }
+  }
+}

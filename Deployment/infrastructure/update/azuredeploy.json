@@ -1,0 +1,213 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.47.16.16243",
+      "templateHash": "1635976135768916392"
+    }
+  },
+  "parameters": {
+    "functionAppName": {
+      "type": "string",
+      "minLength": 1,
+      "metadata": {
+        "description": "Name of the existing AutoCert Function App to update."
+      }
+    },
+    "targetVersion": {
+      "type": "string",
+      "defaultValue": "[variables('$fxv#0').release.defaultVersion]",
+      "minLength": 1,
+      "metadata": {
+        "description": "AutoCert version to deploy, as published by Development/Release.ps1. Use \"latest\" or a specific version such as 1.0.0 or v1.0.0. Defaults to Deployment/settings/release.settings.json release.defaultVersion."
+      }
+    },
+    "releaseResourceGroup": {
+      "type": "string",
+      "defaultValue": "[variables('$fxv#1').release.resourceGroup]",
+      "metadata": {
+        "description": "Resource group containing the release storage account. Defaults to Deployment/settings/release.settings.json release.resourceGroup."
+      }
+    },
+    "releaseStorageAccountName": {
+      "type": "string",
+      "defaultValue": "[variables('$fxv#2').release.storageAccountName]",
+      "metadata": {
+        "description": "Name of the storage account holding versioned release packages. Defaults to Deployment/settings/release.settings.json release.storageAccountName."
+      }
+    },
+    "releaseContainerName": {
+      "type": "string",
+      "defaultValue": "[variables('$fxv#3').release.containerName]",
+      "metadata": {
+        "description": "Blob container holding release packages. Defaults to Deployment/settings/release.settings.json release.containerName."
+      }
+    },
+    "releaseSubscriptionId": {
+      "type": "string",
+      "defaultValue": "[coalesce(tryGet(variables('$fxv#4').release, 'subscriptionId'), '')]",
+      "metadata": {
+        "description": "Subscription ID containing the release storage account, if different from the subscription this Function App is being updated in. Defaults to Deployment/settings/release.settings.json release.subscriptionId; leave both empty to use this deployment's own subscription."
+      }
+    },
+    "sasTokenExpiry": {
+      "type": "string",
+      "defaultValue": "[dateTimeAdd(utcNow(), 'PT1H')]",
+      "metadata": {
+        "description": "Expiry of the generated SAS token used to fetch the package. Do not set manually — it always defaults to one hour from now, which is more than enough time for the deployment to pull the package."
+      }
+    },
+    "appPackageUri": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": {
+        "description": "Ready-to-use package URL (including its SAS token). Deployment/Update.ps1 passes one signed with the caller's own identity (a user delegation SAS), which works on a release storage account with shared-key access disabled. Leave empty to have this template sign an account SAS itself, which needs shared-key access on the account."
+      }
+    }
+  },
+  "variables": {
+    "$fxv#0": {
+      "release": {
+        "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+        "source": "github",
+        "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+        "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+        "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+        "resourceGroup": "",
+        "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+        "storageAccountName": "",
+        "containerName": "releases",
+        "previewContainerName": "preview",
+        "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+        "subscriptionId": "",
+        "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+        "defaultVersion": "latest",
+        "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+        "defaultChannel": "preview",
+        "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+      }
+    },
+    "$fxv#1": {
+      "release": {
+        "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+        "source": "github",
+        "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+        "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+        "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+        "resourceGroup": "",
+        "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+        "storageAccountName": "",
+        "containerName": "releases",
+        "previewContainerName": "preview",
+        "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+        "subscriptionId": "",
+        "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+        "defaultVersion": "latest",
+        "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+        "defaultChannel": "preview",
+        "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+      }
+    },
+    "$fxv#2": {
+      "release": {
+        "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+        "source": "github",
+        "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+        "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+        "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+        "resourceGroup": "",
+        "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+        "storageAccountName": "",
+        "containerName": "releases",
+        "previewContainerName": "preview",
+        "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+        "subscriptionId": "",
+        "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+        "defaultVersion": "latest",
+        "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+        "defaultChannel": "preview",
+        "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+      }
+    },
+    "$fxv#3": {
+      "release": {
+        "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+        "source": "github",
+        "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+        "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+        "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+        "resourceGroup": "",
+        "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+        "storageAccountName": "",
+        "containerName": "releases",
+        "previewContainerName": "preview",
+        "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+        "subscriptionId": "",
+        "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+        "defaultVersion": "latest",
+        "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+        "defaultChannel": "preview",
+        "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+      }
+    },
+    "$fxv#4": {
+      "release": {
+        "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+        "source": "github",
+        "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+        "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+        "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+        "resourceGroup": "",
+        "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+        "storageAccountName": "",
+        "containerName": "releases",
+        "previewContainerName": "preview",
+        "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+        "subscriptionId": "",
+        "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+        "defaultVersion": "latest",
+        "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+        "defaultChannel": "preview",
+        "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+      }
+    },
+    "versionIsLatest": "[equals(toLower(parameters('targetVersion')), 'latest')]",
+    "normalizedVersion": "[if(startsWith(toLower(parameters('targetVersion')), 'v'), substring(parameters('targetVersion'), 1, sub(length(parameters('targetVersion')), 1)), parameters('targetVersion'))]",
+    "blobName": "[if(variables('versionIsLatest'), 'autocert-latest.zip', format('autocert-v{0}.zip', variables('normalizedVersion')))]",
+    "effectiveReleaseSubscriptionId": "[if(empty(parameters('releaseSubscriptionId')), subscription().subscriptionId, parameters('releaseSubscriptionId'))]",
+    "accountSasProperties": {
+      "signedServices": "b",
+      "signedResourceTypes": "o",
+      "signedPermission": "r",
+      "signedExpiry": "[parameters('sasTokenExpiry')]",
+      "signedProtocol": "https"
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Web/sites/extensions",
+      "apiVersion": "2025-03-01",
+      "name": "[format('{0}/{1}', parameters('functionAppName'), 'onedeploy')]",
+      "properties": {
+        "packageUri": "[if(not(empty(parameters('appPackageUri'))), parameters('appPackageUri'), format('{0}{1}/{2}?{3}', reference(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('effectiveReleaseSubscriptionId'), parameters('releaseResourceGroup')), 'Microsoft.Storage/storageAccounts', parameters('releaseStorageAccountName')), '2025-06-01').primaryEndpoints.blob, parameters('releaseContainerName'), variables('blobName'), listAccountSas(extensionResourceId(format('/subscriptions/{0}/resourceGroups/{1}', variables('effectiveReleaseSubscriptionId'), parameters('releaseResourceGroup')), 'Microsoft.Storage/storageAccounts', parameters('releaseStorageAccountName')), '2025-06-01', variables('accountSasProperties')).accountSasToken))]",
+        "type": "zip"
+      }
+    }
+  ],
+  "outputs": {
+    "functionAppName": {
+      "type": "string",
+      "value": "[parameters('functionAppName')]"
+    },
+    "targetVersion": {
+      "type": "string",
+      "value": "[parameters('targetVersion')]"
+    },
+    "blobName": {
+      "type": "string",
+      "value": "[variables('blobName')]"
+    }
+  }
+}

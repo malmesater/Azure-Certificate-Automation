@@ -1,0 +1,195 @@
+/* Settings page: left-sidebar layout, DNS provider cards, chip inputs. */
+
+/* --- Settings page: categorized left-sidebar layout --- */
+
+.settings-shell {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-5);
+}
+
+.settings-nav {
+  flex: 0 0 240px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  position: sticky;
+  top: calc(var(--space-4) + 56px);
+}
+
+.settings-nav__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  text-align: left;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.settings-nav__item svg {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.settings-nav__item span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.settings-nav__item strong {
+  font-size: var(--font-size-sm);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.settings-nav__item small {
+  font-size: var(--font-size-xs);
+  color: var(--muted);
+}
+
+.settings-nav__item:hover:not(.is-active) {
+  background: var(--panel-subtle);
+}
+
+.settings-nav__item.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent-soft);
+}
+
+.settings-nav__item.is-active strong {
+  color: var(--accent);
+}
+
+.settings-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dns-provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.dns-provider-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel-subtle);
+}
+
+.dns-provider-card__name {
+  font-weight: 600;
+  font-size: var(--font-size-md);
+}
+
+.dns-zone-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.dns-zone-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.dns-zone-row input {
+  margin: 0;
+}
+
+.chip-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  cursor: text;
+  transition: border-color var(--transition-fast);
+}
+
+.chip-input:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+.chip-input__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.chip-input__remove {
+  display: inline-flex;
+  color: inherit;
+  opacity: 0.7;
+}
+
+.chip-input__remove:hover {
+  opacity: 1;
+}
+
+input.chip-input__field {
+  flex: 1 1 140px;
+  min-width: 140px;
+  width: auto;
+  border: none;
+  padding: 0.15rem 0;
+  background: transparent;
+  font-size: var(--font-size-sm);
+}
+
+input.chip-input__field:focus {
+  outline: none;
+}
+
+@media (max-width: 560px) {
+  .dns-zone-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .settings-shell {
+    flex-direction: column;
+  }
+
+  .settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .settings-nav__item {
+    width: auto;
+    flex: 1 1 auto;
+  }
+}

@@ -1,0 +1,33 @@
+/* App footer: attribution (left) + running version and any available update (right). */
+
+.app-footer__inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-5);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.app-footer__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
+.app-footer__brand a {
+  color: inherit;
+}
+
+.app-footer__version {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+}
+
+.app-footer__update {
+  font-weight: 600;
+}

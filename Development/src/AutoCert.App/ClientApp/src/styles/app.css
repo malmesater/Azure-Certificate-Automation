@@ -1,0 +1,21 @@
+/* Design tokens first — every stylesheet below reads from them. */
+@import './tokens.css';
+
+/* Element-level defaults and the page frame. */
+@import './base.css';
+
+/* Reusable building blocks. */
+@import './forms.css';
+@import './tables.css';
+@import './badges.css';
+@import './modals.css';
+@import './table-toolbar.css';
+@import './data-table.css';
+
+/* Layout areas, each owned by one part of the UI. */
+@import './navigation.css';
+@import './settings.css';
+@import './summary.css';
+@import './drawer.css';
+@import './detail-view.css';
+@import './footer.css';

@@ -1,0 +1,80 @@
+/* Top-level app shell navigation. */
+
+/* --- App shell / nav --- */
+
+.app-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  /* Brand gradient band (deep blue to brand blue, as in the logo artwork) — the highest-visibility
+     branding spot in the app. It uses the fixed --brand-* tokens rather than --accent, so it
+     looks the same in light and dark mode and the white text/links on it keep their contrast.
+     Every color below it (brand text, links, active-tab pill) is chosen against this band. */
+  background: var(--brand-band);
+  border-bottom: 1px solid var(--brand-navy);
+}
+
+.app-nav__inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.app-nav__brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 700;
+  font-size: var(--font-size-md);
+  color: white;
+}
+
+.app-nav__right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.app-nav__links {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.app-nav__custom-logo {
+  height: 24px;
+  width: auto;
+  border-radius: var(--radius-sm);
+  /* A light chip behind the customer's own logo — most logos assume a light background, and this
+     keeps one legible regardless of what a customer uploads against the now-colored nav. */
+  background: white;
+  padding: 2px 6px;
+}
+
+.app-nav__link {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.85rem;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.app-nav__link:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.14);
+  color: white;
+}
+
+.app-nav__link.is-active {
+  background: white;
+  color: var(--brand-deep);
+}

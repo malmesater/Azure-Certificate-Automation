@@ -1,0 +1,15 @@
+# Shell scripts (agents/nginx, agents/apache2, ...) are embedded verbatim into
+# AutoCert.Distribution and written byte-for-byte onto Linux Arc machines. A CRLF shebang
+# line (`#!/bin/bash\r`) is parsed by the Linux kernel as an interpreter path of "/bin/bash\r",
+# which doesn't exist — that fails with "cannot execute: required file not found" (exit code 127)
+# when the run-command tries to execute the script. Force LF here so a Windows clone with
+# core.autocrlf=true (or =input misconfigured) can never silently reintroduce CRLF into these
+# files again.
+*.sh text eol=lf
+
+# Bicep inlines multi-line strings (KQL queries, embedded scripts) into the compiled ARM JSON
+# verbatim, line endings included — so a Windows checkout with CRLF produced a different
+# main.json/azuredeploy.json than a Linux or macOS one, and the CI drift check
+# (Deployment/tools/Build-ArmTemplates.ps1 -Check) could never agree with both. LF everywhere.
+*.bicep text eol=lf
+Deployment/infrastructure/**/*.json text eol=lf

@@ -1,0 +1,69 @@
+__pycache__/
+*.pyc
+
+# .NET build output
+[Bb]in/
+[Oo]bj/
+
+# Azure Functions local settings
+local.settings.json
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Rider
+.idea/
+
+# Bicep
+*.bicep.log
+
+# Deployment/Deploy.ps1 working files and real parameter files (contain secrets)
+Deployment/.publish/
+Deployment/.publish-app.zip
+Deployment/.deploy-parameters.json
+Deployment/.update-parameters.json
+Deployment/**/*parameters.json
+!Deployment/**/*parameters.example.json
+
+# Deployment/settings: the tracked *.example.json templates are copied to these working files on the
+# first run (Deployment/lib/SettingsTemplates.ps1). They hold your real subscription ids, names and
+# resource lists — never committed. (main.parameters.json is covered by the parameters rule above.)
+Deployment/settings/*.settings.json
+Deployment/settings/resources/*.settings.json
+
+# Development/Release.ps1 working files (build output, not source-controlled)
+Development/.release-publish/
+Deployment/releases/
+Development/Old/
+
+# Stray backup/scratch files (e.g. Deployment/main.parameters.old) — never source-controlled
+*.old
+
+# Request body written by the `az rest` app-role commands in
+# Deployment/docs/setup/entra-id/requirements.md — holds real principal/resource ids.
+body.json
+
+# macOS Finder metadata
+.DS_Store
+
+# Test output
+[Tt]est[Rr]esult*/
+coverage.*.xml
+
+# ClientApp (Vue/Vite): node_modules and the wwwroot build output it generates
+Development/src/AutoCert.App/ClientApp/node_modules/
+Development/src/AutoCert.App/wwwroot/
+
+# TypeScript incremental build info
+*.tsbuildinfo
+
+# Claude folder
+.claude
+
+# Local-only files (e.g. a backup of your own environment's Deployment/settings values)
+.private/
+
+# Brand artwork originals (raster) — kept out of the repo; the app uses the SVGs in Development/logotypes/
+MCloud logos/

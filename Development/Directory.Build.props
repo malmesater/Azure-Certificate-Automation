@@ -1,0 +1,32 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Product>Azure Certificate Automation</Product>
+    <Company>Azure Certificate Automation contributors</Company>
+    <Copyright>Copyright 2026 Azure Certificate Automation contributors</Copyright>
+    <NeutralLanguage>en</NeutralLanguage>
+    <!-- Keep in sync with /CHANGELOG.md's "Current version" (repo root). Flows into AssemblyInformationalVersionAttribute, which AutoCert.App's Constants.ApplicationVersion reads (used as the ACME client's User-Agent). -->
+    <Version>1.3.0</Version>
+    <!-- The .NET SDK otherwise auto-appends "+<git-commit-sha>" to InformationalVersion (from
+         SourceRevisionId) whenever it detects a git repo — noisy where this version is displayed
+         (web UI footer, ACME User-Agent). Version above is the whole story; CHANGELOG.md/git
+         history already track which commit shipped which version. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Runs the .editorconfig style rules as part of the build rather than IDE-only, so the
+         conventions PROJECT.md documents are actually enforced. Warnings, not errors: a style
+         nit should never block a build. -->
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <!-- IDE0005 ("unnecessary using directive") only reports during a build when the compiler is
+         also producing documentation, so this is switched on solely to keep unused usings from
+         creeping back in. The XML files it generates stay out of the published release below, and
+         the "missing/malformed XML comment" warnings that come with it are not what we're after. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
+    <NoWarn>$(NoWarn);CS1591;CS1573;CS1572;CS1574;CS1584;CS1658</NoWarn>
+  </PropertyGroup>
+</Project>

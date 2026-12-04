@@ -1,0 +1,191 @@
+/* Forms and buttons: labels, fields, inputs, button variants, status banners. */
+
+label {
+  display: block;
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+  margin-bottom: var(--space-1);
+}
+
+.field {
+  margin-bottom: var(--space-4);
+}
+
+.field .help {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+}
+
+/* HelpTip.vue: a "?" pinned to the field's top-right corner, level with its label. */
+.field {
+  position: relative;
+}
+
+.field:has(> .help-tip) > label {
+  padding-right: 1.75rem;
+}
+
+.help-tip {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 700;
+  line-height: 1;
+  cursor: help;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* Specific enough to beat the global "button:hover:not(...):not(:disabled)" fill further down. */
+button.help-tip:hover:not(.drawer-scrim):not(:disabled),
+button.help-tip:focus-visible,
+button.help-tip.is-open {
+  background: var(--panel);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.help-tip__popover {
+  position: fixed;
+  /* Above .modal-backdrop (40). */
+  z-index: 50;
+  max-width: min(22rem, calc(100vw - 16px));
+  padding: var(--space-2) var(--space-3);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-2);
+  font-size: var(--font-size-sm);
+  line-height: 1.45;
+}
+
+.help-tip__popover code {
+  font-size: 0.95em;
+  word-break: break-word;
+}
+
+input[type='text'],
+input[type='password'],
+input[type='email'],
+textarea,
+select {
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-md);
+  font-family: inherit;
+  transition: border-color var(--transition-fast);
+}
+
+textarea {
+  min-height: 4.5rem;
+  resize: vertical;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: var(--accent);
+}
+
+button {
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 1.3rem;
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background var(--transition-fast),
+    opacity var(--transition-fast);
+}
+
+button:hover:not(.drawer-scrim):not(:disabled) {
+  background: var(--accent-hover);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+button.secondary:hover:not(:disabled) {
+  background: var(--panel-subtle);
+}
+
+button.danger {
+  background: var(--danger);
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+button.link {
+  background: transparent;
+  color: var(--accent);
+  padding: 0;
+  font-weight: 600;
+}
+
+button.link:hover:not(:disabled) {
+  background: transparent;
+  text-decoration: underline;
+}
+
+.status {
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  font-size: var(--font-size-md);
+}
+
+.status.error {
+  color: var(--error);
+  background: var(--error-bg);
+}
+
+.status.success {
+  color: var(--success);
+  background: var(--success-bg);
+}
+
+.status.restart-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  color: var(--status-info);
+  background: var(--status-info-bg);
+  border: 1px solid var(--status-info-border);
+}
+
+.status.restart-banner button {
+  flex-shrink: 0;
+}
+
+.required-marker {
+  color: var(--error);
+}

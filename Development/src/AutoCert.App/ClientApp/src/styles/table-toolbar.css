@@ -1,0 +1,186 @@
+/* The search / filter / action controls above a table. */
+
+/* --- Table toolbar / controls --- */
+
+.table-toolbar {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.table-toolbar__actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Segmented "By resource / By automation" switch — sized to sit beside .icon-button. */
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+/* Beats the global "button" fill and its :hover:not(...) variant in forms.css. */
+.view-toggle button,
+.view-toggle button:hover:not(.drawer-scrim):not(:disabled) {
+  background: transparent;
+  color: var(--muted);
+  border: none;
+  border-radius: 0;
+  padding: 0.45rem 0.75rem;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+}
+
+.view-toggle button + button {
+  border-left: 1px solid var(--border);
+}
+
+.view-toggle button:hover:not(.drawer-scrim):not(:disabled) {
+  background: var(--panel-subtle);
+  color: var(--text);
+}
+
+.view-toggle button.is-active,
+.view-toggle button.is-active:hover:not(.drawer-scrim):not(:disabled) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.section-heading {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: 600;
+}
+
+.section-meta {
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  margin-top: 0.15rem;
+}
+
+.table-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem 0.6rem;
+  background: var(--bg);
+  color: var(--muted);
+  flex: 1 1 220px;
+  min-width: 180px;
+  transition: border-color var(--transition-fast);
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+}
+
+.search-field input {
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: var(--text);
+  flex: 1;
+}
+
+.search-field input:focus {
+  outline: none;
+}
+
+.filter-chip-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.35rem 0.7rem;
+  font-size: var(--font-size-sm);
+  color: var(--muted);
+  cursor: pointer;
+  background: var(--bg);
+  user-select: none;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+}
+
+.filter-chip:has(input:checked) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.filter-chip input {
+  margin: 0;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.45rem 0.75rem;
+  font-size: var(--font-size-sm);
+  font-weight: 500;
+  transition: background var(--transition-fast);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--panel-subtle);
+}
+
+.icon-only-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.icon-only-button:hover:not(:disabled) {
+  background: var(--panel-subtle);
+  color: var(--text);
+}
+
+.spin {
+  animation: acr-spin 1s linear infinite;
+}
+
+@keyframes acr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -1,0 +1,176 @@
+/* Design tokens: colors, spacing, radius, elevation, typography.
+   Extracted from app.css and extended per docs/features/web-ui/ui-overhaul-plan.md so the rest of
+   the stylesheet (and any future component) can reference a stable, semantic vocabulary instead of
+   one-off hardcoded values. */
+
+:root {
+  color-scheme: light dark;
+
+  /* --- Base surface / text (neutrals tinted toward the brand navy) --- */
+  --bg: #f4f7fb;
+  --panel: #ffffff;
+  --panel-subtle: #f7f9fc;
+  --border: #d5dce8;
+  --text: #0f1a33;
+  --muted: #5d6b82;
+  --faint: #93a0b5;
+
+  /* ==========================================================================
+     Brand palette — Primary / Secondary / Informational / Functional.
+     This whole block is the one place to reskin the app for whichever operator runs this
+     deployment; swap it (light set here + the dark-mode set below) together as one unit.
+     Source colors: logotypes/mcloud/README.md.
+     ========================================================================== */
+
+  /* --- Fixed brand colors — identical in light and dark mode. Used where the brand itself is
+     the background (the nav band), so white text on it keeps its contrast in both themes. --- */
+  --brand-navy: #021a5d;
+  --brand-deep: #003696;
+  --brand-blue: #146ceb;
+  --brand-sky: #3bb6ff;
+  --brand-band: linear-gradient(90deg, var(--brand-deep) 0%, var(--brand-blue) 100%);
+
+  /* --- Primary — brand blue ---
+     Reads through every button, link, active nav item and focus ring in the app. Matches the
+     cloud body in logotypes/mcloud/mcloud-mark-color.svg; white on it is 4.8:1. */
+  --accent: #146ceb;
+  --accent-hover: #0b55c4;
+  --accent-soft: #e6f0fd;
+
+  /* --- Secondary — a warm amber that complements the blue (the sunrise in the brand artwork);
+     not forced onto any component yet, so wiring one in won't fight an existing color. Available
+     for secondary CTAs/highlights/badges. */
+  --secondary: #e6960a;
+  --secondary-hover: #c47d05;
+  --secondary-soft: #fdf0d9;
+
+  /* --- Informational (used by StatusPill / SummaryTile / StatusSummaryBar's "info" tier).
+     Cyan rather than blue, so an "info" pill doesn't read as a primary-colored control. --- */
+  --status-info: #0e7490;
+  --status-info-bg: #e6f6f9;
+  --status-info-border: #b5e3ec;
+
+  /* --- Functional: success / warning / danger feedback, plus a neutral/disabled tier.
+     --error/--success/--warning/--danger are the legacy aliases .badge.* still reads; --status-*
+     are the same tiers under StatusPill/SummaryTile/StatusSummaryBar's own naming. Kept as two
+     names for the same colors rather than renamed, to avoid touching every call site. --- */
+  --error: #b91c1c;
+  --error-bg: #fef2f2;
+  --success: #15803d;
+  --success-bg: #f0fdf4;
+  --warning: #92640a;
+  --warning-bg: #fef6e0;
+  --danger: #b91c1c;
+  --danger-hover: #991b1b;
+
+  --status-valid: #15803d;
+  --status-valid-bg: #f0fdf4;
+  --status-valid-border: #bbf1cf;
+
+  --status-warning: #92640a;
+  --status-warning-bg: #fef6e0;
+  --status-warning-border: #f5e2a3;
+
+  --status-failed: #b91c1c;
+  --status-failed-bg: #fef2f2;
+  --status-failed-border: #f5c2c2;
+
+  --status-muted: #5d6b82;
+  --status-muted-bg: #eef2f8;
+  --status-muted-border: #d5dce8;
+
+  /* --- Spacing scale (4px grid) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* --- Radius scale --- */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* --- Elevation --- */
+  --shadow-1: 0 1px 2px rgba(2, 26, 93, 0.06), 0 1px 1px rgba(2, 26, 93, 0.04);
+  --shadow-2: 0 4px 12px rgba(2, 26, 93, 0.1);
+  --shadow-3: 0 16px 40px rgba(2, 26, 93, 0.16);
+  --shadow-panel: var(--shadow-3);
+
+  /* --- Typography scale --- */
+  --font-size-xs: 0.75rem;
+  --font-size-sm: 0.82rem;
+  --font-size-md: 0.92rem;
+  --font-size-lg: 1.05rem;
+  --font-size-xl: 1.375rem;
+
+  /* --- Motion --- */
+  --transition-fast: 120ms ease;
+  --transition-base: 160ms ease;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0a1330;
+    --panel: #111b3a;
+    --panel-subtle: #162245;
+    --border: #26345e;
+    --text: #e6ecf7;
+    --muted: #9aa8c3;
+    --faint: #6f7d9a;
+
+    /* Same brand blue, lightened for contrast on a dark background — white button text on it is
+       still 3.5:1 (bold UI text), links on --panel are 4.8:1. */
+    --accent: #3787f5;
+    --accent-hover: #2a78e8;
+    --accent-soft: #14295a;
+
+    /* Same provisional secondary, lightened to match. */
+    --secondary: #f0a830;
+    --secondary-hover: #f5c46b;
+    --secondary-soft: #3a2a0d;
+
+    --error: #f87171;
+    --error-bg: #2a1414;
+    --success: #4ade80;
+    --success-bg: #12241a;
+    --warning: #eab308;
+    --warning-bg: #2c2408;
+    --danger: #f87171;
+    --danger-hover: #fca5a5;
+
+    --status-valid: #4ade80;
+    --status-valid-bg: #12241a;
+    --status-valid-border: #1f4a2c;
+
+    --status-warning: #eab308;
+    --status-warning-bg: #2c2408;
+    --status-warning-border: #4a3d0f;
+
+    --status-failed: #f87171;
+    --status-failed-bg: #2a1414;
+    --status-failed-border: #4a2323;
+
+    --status-info: #22b8d8;
+    --status-info-bg: #0f2a38;
+    --status-info-border: #1d4c5c;
+
+    --status-muted: #9aa8c3;
+    --status-muted-bg: #162245;
+    --status-muted-border: #26345e;
+
+    --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3), 0 1px 1px rgba(0, 0, 0, 0.2);
+    --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.4);
+    --shadow-3: 0 16px 40px rgba(0, 0, 0, 0.5);
+    --shadow-panel: var(--shadow-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}

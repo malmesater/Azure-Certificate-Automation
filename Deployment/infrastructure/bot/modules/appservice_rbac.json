@@ -1,0 +1,51 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.48.1.52935",
+      "templateHash": "9599234517761700991"
+    }
+  },
+  "parameters": {
+    "appServiceSiteResourceId": {
+      "type": "string",
+      "metadata": {
+        "description": "Full ARM resource ID of the Azure App Service site to grant certificate-push access to. Only its resourceGroup is actually used for scoping — see the note on siteRoleAssignment below."
+      }
+    },
+    "principalId": {
+      "type": "string",
+      "metadata": {
+        "description": "Object ID of the managed identity that needs to push certificates to this site."
+      }
+    }
+  },
+  "variables": {
+    "websiteContributorRoleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', 'de139f84-1756-47ae-9be6-808fbbe84772')]",
+    "webPlanContributorRoleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', '2cc479cb-7b4d-49a8-b449-8c00fd0f0a4b')]"
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('appServiceSiteResourceId'), parameters('principalId'), variables('websiteContributorRoleDefinitionId'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('websiteContributorRoleDefinitionId')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "type": "Microsoft.Authorization/roleAssignments",
+      "apiVersion": "2022-04-01",
+      "name": "[guid(resourceGroup().id, parameters('appServiceSiteResourceId'), parameters('principalId'), variables('webPlanContributorRoleDefinitionId'))]",
+      "properties": {
+        "roleDefinitionId": "[variables('webPlanContributorRoleDefinitionId')]",
+        "principalId": "[parameters('principalId')]",
+        "principalType": "ServicePrincipal"
+      }
+    }
+  ]
+}

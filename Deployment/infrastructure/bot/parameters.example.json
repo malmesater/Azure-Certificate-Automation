@@ -1,0 +1,56 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "_comment": "ACME endpoint/contacts and DNS provider selection are no longer deployment-time parameters — configure them from the app's own Settings page (GET/PUT /api/settings) after first deploy. Since the resource-group/subscription placement split, Deployment/infrastructure/bot/azuredeploy.bicep only creates COMPUTE (Function App/Plan/App Insights) — it no longer creates the Storage account, Key Vault, or Log Analytics workspace itself. Deploying this template directly (resource-group scope, 'bot only') therefore requires those three to already exist: run Deployment/infrastructure/bot/storage.bicep, Deployment/infrastructure/bot/keyvault.bicep, and Deployment/infrastructure/bot/monitoring.bicep (or point at pre-existing ones) first, then fill in their resulting resource IDs below. Deployment/infrastructure/main.bicep (subscription scope) does all of this automatically and is the recommended path for a first deployment — see docs/getting-started/deployment-setup.md.",
+  "parameters": {
+    "location": {
+      "value": "swedencentral"
+    },
+    "resourceNames": {
+      "value": {
+        "functionAppName": "contoso-func-autocert-sc-01-p",
+        "appServicePlanName": "contoso-plan-autocert-sc-01-p",
+        "storageAccountName": "contosostacrp<unique>",
+        "keyVaultName": "contoso-kv-acr-sc-01-p",
+        "appInsightsName": "contoso-appi-autocert-sc-01-p",
+        "logAnalyticsWorkspaceName": "contoso-log-autocert-sc-01-p",
+        "distributionRegistryTableName": "DistributionTargets",
+        "eventGridSystemTopicName": "contoso-egst-autocert-sc-01-p",
+        "eventGridSubscriptionName": "sub-autocert-secret-new-version",
+        "userAssignedIdentityName": "contoso-id-autocert-sc-01-p"
+      }
+    },
+    "managedIdentity": {
+      "value": {
+        "type": "SystemAssigned"
+      }
+    },
+    "storageAccountResourceId": {
+      "_comment": "Full ARM resource ID of an already-deployed Storage account — see Deployment/infrastructure/bot/storage.bicep.",
+      "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/contoso-rg-bot-p/providers/Microsoft.Storage/storageAccounts/contosostacrp<unique>"
+    },
+    "keyVaultResourceId": {
+      "_comment": "Full ARM resource ID of an already-deployed (or pre-existing) Key Vault — see Deployment/infrastructure/bot/keyvault.bicep.",
+      "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/contoso-rg-bot-p/providers/Microsoft.KeyVault/vaults/contoso-kv-acr-sc-01-p"
+    },
+    "logAnalyticsWorkspaceResourceId": {
+      "_comment": "Full ARM resource ID of an already-deployed (or pre-existing) Log Analytics workspace — see Deployment/infrastructure/bot/monitoring.bicep.",
+      "value": "/subscriptions/xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx/resourceGroups/contoso-rg-bot-p/providers/Microsoft.OperationalInsights/workspaces/contoso-log-autocert-sc-01-p"
+    },
+    "appPackageUri": {
+      "value": ""
+    },
+    "enableEventGridBridge": {
+      "value": false
+    },
+    "eventGridTargetFunctionName": {
+      "value": "KeyVaultSecretNewVersionEventHandler"
+    },
+    "deployDistributionUserAssignedIdentity": {
+      "value": false
+    },
+    "additionalAppSettings": {
+      "value": []
+    }
+  }
+}

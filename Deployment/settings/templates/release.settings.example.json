@@ -1,0 +1,29 @@
+{
+  "release": {
+    "_comment": "Where Deployment/Deploy.ps1 / Deployment/Update.ps1 get AutoCert's build packages from, and where Development/Release.ps1 publishes them.",
+
+    "source": "github",
+    "_source_comment": "'github' = download published releases from gitHubRepository's GitHub Releases: no storage account, nothing to build — the simplest choice when you just want to run AutoCert. 'storage' = a release storage account of your own (below), which Development/Release.ps1 builds and publishes to; needed for -BuildFromSource and for preview builds.",
+
+    "gitHubRepository": "malmesater/Azure-Certificate-Automation",
+    "_gitHubRepository_comment": "owner/name of the public repository whose GitHub Releases to deploy, e.g. 'malmesater/Azure-Certificate-Automation'. Only used when source is 'github'.",
+
+    "resourceGroup": "",
+    "_resourceGroup_comment": "The remaining fields describe the release storage account (source 'storage'). It is shared across every environment (dev/test/prod), so it is provisioned once (idempotently, by Release.ps1) rather than derived per-deployment like naming.settings.json's resources. storageAccountName must be globally unique across Azure — change it if Release.ps1 reports it is taken.",
+
+    "storageAccountName": "",
+    "containerName": "releases",
+
+    "previewContainerName": "preview",
+    "_previewContainerName_comment": "Second container, alongside containerName, holding the same blob-naming scheme (autocert-vX.Y.Z.zip / autocert-latest.zip) for preview builds. Development/Release.ps1 -Channel preview writes here; -Channel stable writes to containerName. Never mixed in the same container so a stable deployment's 'latest' can never accidentally resolve to a preview build.",
+
+    "subscriptionId": "",
+    "_subscriptionId_comment": "Optional. Leave empty if the release storage account lives in the same subscription as the top-level subscriptionId above (or the caller's current az login context, if that's empty too). Set explicitly only if release storage lives in a different subscription than the bot deployment — e.g. one shared 'releases' subscription serving multiple per-customer bot subscriptions.",
+
+    "defaultVersion": "latest",
+    "_defaultVersion_comment": "Version Deployment/Deploy.ps1 deploys when -Version isn't passed explicitly. 'latest' always pulls the newest release; pin a specific version (e.g. '1.0.0') to freeze deployments until you deliberately bump this.",
+
+    "defaultChannel": "preview",
+    "_defaultChannel_comment": "Channel (stable|preview) Development/Release.ps1 and Development/Upload.ps1 PUBLISH to when -Channel isn't passed explicitly. Preview is the default for publishing by design — a stable release is always a deliberate '-Channel stable' action (normally Development/Upload.ps1 re-pushing an already-validated preview build, not a rebuild), taken once per sprint after the sprint's preview builds have been validated. Deployment/Deploy.ps1 and Deployment/Update.ps1 do NOT use this key — a deployment/update always defaults to 'stable' instead (the safe choice for infrastructure), with preview only ever an explicit '-Channel preview' opt-in; Deployment/Update.ps1 additionally auto-detects an already-deployed Function App's own current channel before falling back to that 'stable' default."
+  }
+}

@@ -1,0 +1,91 @@
+/* Data table chrome: scroll wrapper, sort buttons, row hover, cell content, row actions. */
+
+/* --- Table --- */
+
+.table-wrap {
+  overflow-x: auto;
+}
+
+.table-sort-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: transparent;
+  color: inherit;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  letter-spacing: 0.03em;
+}
+
+.table-sort-button:hover:not(:disabled) {
+  background: transparent;
+  color: var(--text);
+}
+
+.data-row {
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.data-row:hover {
+  background: var(--panel-subtle);
+}
+
+.cell-subtext {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  margin-top: 0.15rem;
+}
+
+.dns-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.dns-list--stacked {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dns-chip {
+  display: inline-block;
+  background: var(--panel-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.76rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.dns-chip--muted {
+  color: var(--muted);
+}
+
+.row-actions-cell {
+  text-align: right;
+}
+
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.4rem;
+  transition:
+    background var(--transition-fast),
+    color var(--transition-fast);
+}
+
+.row-action:hover:not(:disabled) {
+  background: var(--panel-subtle);
+  color: var(--text);
+}

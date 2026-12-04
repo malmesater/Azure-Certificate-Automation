@@ -1,0 +1,77 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <WarningsAsErrors>nullable</WarningsAsErrors>
+    <RootNamespace>AutoCert.Distribution</RootNamespace>
+    <AssemblyName>AutoCert.Distribution</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Azure.Data.Tables" Version="12.9.1" />
+    <PackageReference Include="Azure.ResourceManager.ApiManagement" Version="1.3.1" />
+    <PackageReference Include="Azure.ResourceManager.AppContainers" Version="1.5.0" />
+    <PackageReference Include="Azure.ResourceManager.AppService" Version="1.5.0" />
+    <PackageReference Include="Azure.ResourceManager.Cdn" Version="1.5.1" />
+    <PackageReference Include="Azure.ResourceManager.Compute" Version="1.9.0" />
+    <PackageReference Include="Azure.ResourceManager.ContainerService" Version="1.7.0" />
+    <PackageReference Include="Azure.ResourceManager.Network" Version="1.11.0" />
+    <!-- Prerelease: run-command support (MachineRunCommandData/Collection/Resource, used by
+         AzureArcLinuxDistributor) only exists starting in the 1.1.0 beta line — the 1.0.0 stable
+         release predates it entirely. Verified via reflection against the resolved package before
+         writing the distributor; re-verify member shapes if this is ever bumped past 1.1.0-beta.2,
+         since Microsoft can still change a prerelease API before GA. -->
+    <PackageReference Include="Azure.ResourceManager.HybridCompute" Version="1.1.0-beta.2" />
+    <!-- Only used by AzureApplicationGatewayDistributor's and AzureApiManagementDistributor's
+         "pfx" certificate source: reads the raw PFX bytes directly from the bot's own Key Vault
+         so they can be embedded into the target's SSL certificate instead of linking to Key
+         Vault by reference. -->
+    <PackageReference Include="Azure.Security.KeyVault.Secrets" Version="4.9.0" />
+    <PackageReference Include="KubernetesClient" Version="19.0.2" />
+    <!-- Bumped from 10.0.3: Azure.ResourceManager.ContainerService pulls in Azure.Core 1.62.0,
+         whose own Microsoft.Extensions.Hosting.Abstractions dependency requires >= 10.0.10 —
+         10.0.3 here caused an NU1605 package-downgrade warning. -->
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.10" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.10" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AutoCert.Distribution.Tests" />
+    <InternalsVisibleTo Include="AutoCert.App" />
+  </ItemGroup>
+
+  <!-- AzureArc*Distributor/AzureVirtualMachine*Distributor embed these exact files as their
+       provisioning templates — every web server/OS combination now follows the same split: the
+       Azure Key Vault VM extension delivers the certificate onto the machine on its own (into
+       Cert:\LocalMachine\My on Windows, a stable symlink under
+       KeyVaultExtensionSettings.DefaultLinuxCertificateStoreLocation on Linux), and a small,
+       trimmed reload/bind script (no Key Vault access of its own) is what actually gets
+       embedded/rendered/pushed via runCommand to make the web server pick up the change.
+       agents/windows-iis/Renew-Cert.ps1 and agents/{nginx,apache2}/renew-cert.sh are the older,
+       standalone fetch-and-install scripts each replaces on the push path — kept, unreferenced
+       here, only as an optional manual pull-fallback (cron/systemd timer) a human can still
+       install by hand. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\agents\nginx\Reload-Cert.sh" LogicalName="AutoCert.Distribution.Templates.nginx-reload.sh" Link="Templates\nginx-Reload-Cert.sh" />
+    <EmbeddedResource Include="..\..\agents\apache2\Reload-Cert.sh" LogicalName="AutoCert.Distribution.Templates.apache2-reload.sh" Link="Templates\apache2-Reload-Cert.sh" />
+    <EmbeddedResource Include="..\..\agents\windows-iis\Bind-Cert.ps1" LogicalName="AutoCert.Distribution.Templates.iis-bind.ps1" Link="Templates\windows-iis-Bind-Cert.ps1" />
+    <!-- Apache on Windows is the one target that cannot be served by the Key Vault VM extension's
+         store delivery: the extension imports the private key as a CNG key with
+         CngExportPolicies.None, and mod_ssl needs a PEM file. This script therefore fetches the
+         certificate from Key Vault itself via the machine's own managed identity - see
+         WindowsServices' remarks. -->
+    <EmbeddedResource Include="..\..\agents\windows-apache2\Reload-Cert.ps1" LogicalName="AutoCert.Distribution.Templates.apache2-windows-reload.ps1" Link="Templates\windows-apache2-Reload-Cert.ps1" />
+    <!-- Remote Desktop Gateway selects its certificate by thumbprint (like IIS), so the Key Vault
+         VM extension's store delivery is enough - the script only waits for it, selects it as the
+         gateway's SSL certificate and restarts the TSGateway service. -->
+    <EmbeddedResource Include="..\..\agents\windows-rdgateway\Update-Cert.ps1" LogicalName="AutoCert.Distribution.Templates.rdgateway-windows-update.ps1" Link="Templates\windows-rdgateway-Update-Cert.ps1" />
+    <!-- A whole Remote Desktop Services deployment (Gateway, Web Access, Publishing, Redirector) is set
+         through its Connection Broker with Set-RDCertificate, which has to hand the private key on to the
+         other role servers. The Key Vault VM extension's key is non-exportable, so - like Apache - this
+         script fetches the certificate from Key Vault itself via the machine's own managed identity. -->
+    <EmbeddedResource Include="..\..\agents\windows-rds\Update-Cert.ps1" LogicalName="AutoCert.Distribution.Templates.rds-windows-update.ps1" Link="Templates\windows-rds-Update-Cert.ps1" />
+  </ItemGroup>
+
+</Project>

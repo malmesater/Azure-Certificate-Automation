@@ -1,0 +1,65 @@
+﻿{
+  "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "_comment": "Naming is driven by Deployment/settings/naming.settings.json; DNS zone access and Key Vault target are driven by Deployment/settings/default.settings.json; release storage by Deployment/settings/release.settings.json; target subscription by Deployment/settings/default.settings.json. ACME endpoint/contacts and DNS provider selection are configured from the app's own Settings page after first deploy, not here. Only region, resource-group behaviour, and monitoring targets remain in this file.",
+  "parameters": {
+    "location": {
+      "value": "swedencentral"
+    },
+    "createResourceGroups": {
+      "value": true
+    },
+    "resourceGroupTags": {
+      "value": {
+        "product": "Azure Certificate Automation",
+        "environment": "test"
+      }
+    },
+    "managedIdentity": {
+      "value": {
+        "type": "SystemAssigned"
+      }
+    },
+    "monitoring": {
+      "_comment": "Field names match Deployment/infrastructure/main.bicep's monitoringSettingsType. createNew: true (the default) creates a new Log Analytics workspace; set it to false and fill in existingWorkspaceResourceId (full ARM resource ID) to attach to a shared/hub workspace instead. Where a NEW workspace lands is governed separately by Deployment/settings/default.settings.json's placement.logAnalytics.",
+      "value": {
+        "createNew": true,
+        "existingWorkspaceResourceId": ""
+      }
+    },
+    "keyVaultSkuName": {
+      "value": "standard"
+    },
+    "channel": {
+      "_comment": "Release channel (Phase 35): 'stable' or 'preview'. Normally left at its Bicep default ('stable') here and overridden by Deployment/Deploy.ps1's -Channel parameter instead; only set this by hand if you're calling az deployment directly.",
+      "value": "stable"
+    },
+    "appPackageUri": {
+      "_comment": "Normally left empty and set automatically by Deployment/Deploy.ps1 (which generates a short-lived SAS URL for a Development/Release.ps1 package). Only set this by hand if you're calling az deployment directly.",
+      "value": ""
+    },
+    "botAdditionalAppSettings": {
+      "value": []
+    },
+    "botTagsByResource": {
+      "value": {}
+    },
+    "enableEventGridBridge": {
+      "value": false
+    },
+    "eventGridTargetFunctionName": {
+      "value": "KeyVaultSecretNewVersionEventHandler"
+    },
+    "deployDistributionUserAssignedIdentity": {
+      "value": false
+    },
+    "entraReaderAppClientSecret": {
+      "_comment": "Client secret VALUE for the optional Entra reader app configured in Deployment/settings/default.settings.json's entraReaderApp (tenantId/applicationId). Leave empty (default) unless you've set up that reader app — see Deployment/settings/default.settings.json's _entraReaderApp_comment and docs/ACCESS.md. This file is git-ignored, so it's safe to paste the real secret value here; it is written into this bot's own Key Vault on deploy and never stored anywhere else.",
+      "value": ""
+    },
+    "entraSubTenantAppClientSecret": {
+      "_comment": "Client secret VALUE for the optional Entra sub-tenant app configured in Deployment/settings/default.settings.json's entraSubTenant (tenantId/applicationId/displayName). Leave empty (default) unless you've set up that sub-tenant app — see Deployment/settings/default.settings.json's _entraSubTenant_comment and docs/ACCESS.md. This file is git-ignored, so it's safe to paste the real secret value here; it is written into this bot's own Key Vault on deploy and never stored anywhere else.",
+      "value": ""
+    }
+  }
+}

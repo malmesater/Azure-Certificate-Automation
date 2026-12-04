@@ -1,0 +1,50 @@
+{
+  "_comment": "The only file you need to edit to control naming. This is your own working copy of templates/naming.settings.example.json, created on the first run and git-ignored. main.bicep loads it at compile time via loadJsonContent('../settings/naming.settings.json'), so it MUST stay inside Deployment/settings/. For references to existing resources (DNS zones, release storage) and deployment defaults, see the other files in Deployment/settings/ instead.",
+
+  "naming": {
+    "_comment": "Standard pattern: <customerPrefix>-<abbreviation>-<workload>-<regionCode>-<instance>-<environment>. Resource Group and Storage Account are exceptions to this pattern; see Deployment/docs/reference/naming.md.",
+    "customerPrefix": "contoso",
+    "_customerPrefix_comment": "Short customer/organisation code (e.g. 'contoso'). Included in every generated name.",
+    "workload": "autocert",
+    "shortWorkload": "aca",
+    "_shortWorkload_comment": "Used for length-limited resources (Storage max 24, Key Vault max 24). Keep it short.",
+    "regionCode": "sc",
+    "_regionCode_comment": "Short region token embedded in names ('sc' = swedencentral). Independent of the 'location' deployment parameter, which controls the actual Azure region the resources are deployed to.",
+    "instance": "01",
+    "_instance_comment": "Instance number for this deployment of the workload, zero-padded two digits.",
+    "environment": "t",
+    "_environment_comment": "Single-letter environment token: t = test, d = dev, p = prod.",
+    "separator": "-",
+    "suffix": "",
+    "uniqueSeed": "auto",
+    "_uniqueSeed_comment": "'auto' => uniqueString(subscription().id, workload, environment). Set a fixed string for deterministic names across environments.",
+    "uniqueLength": 6
+  },
+
+  "abbreviations": {
+    "resourceGroup": "rg",
+    "functionApp": "func",
+    "appServicePlan": "plan",
+    "storageAccount": "st",
+    "keyVault": "kv",
+    "appInsights": "appi",
+    "logAnalytics": "log",
+    "eventGridSystemTopic": "egst",
+    "userAssignedIdentity": "id"
+  },
+
+  "resourceGroups": {
+    "bot": "aca"
+  },
+
+  "fixedNames": {
+    "_comment": "Names with their own character rules that do not follow the standard pattern.",
+    "targetRegistryTableName": "DistributionTargets",
+    "entraCredentialRegistryTableName": "EntraCredentials",
+    "eventGridSubscriptionName": "sub-autocert-secret-new-version"
+  },
+
+  "appendUniqueTo": [
+    "storageAccount"
+  ]
+}

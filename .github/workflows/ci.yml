@@ -1,0 +1,84 @@
+# Build and verification checks for every push and pull request. Nothing here touches Azure:
+# the Bicep job only compiles templates, against the settings TEMPLATES (see
+# Deployment/tools/Build-ArmTemplates.ps1), so no credentials or real settings are involved.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dotnet:
+    name: .NET build and tests
+    # Windows, matching where the solution is developed and released from.
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test Development/AutoCert.slnx -c Release
+
+  clientapp:
+    name: ClientApp build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Development/src/AutoCert.App/ClientApp
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: Development/src/AutoCert.App/ClientApp/package-lock.json
+
+      - run: npm ci
+
+      # Type-checks (vue-tsc) and bundles.
+      - run: npm run build
+
+  bicep:
+    name: Bicep compile and ARM JSON drift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Pinned to the version the committed ARM JSON was compiled with; the drift check ignores
+      # the generator version line, but a different compiler could still emit different JSON.
+      - name: Install Bicep
+        run: az bicep install --version v0.48.1
+
+      - name: Compiled ARM JSON matches its Bicep source
+        shell: pwsh
+        run: ./Deployment/tools/Build-ArmTemplates.ps1 -Check
+
+  powershell:
+    name: PowerShell script analysis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PSScriptAnalyzer (errors only)
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $results = @(
+            Invoke-ScriptAnalyzer -Path Deployment -Recurse -Severity Error
+            Invoke-ScriptAnalyzer -Path Development -Severity Error
+          )
+          $results | Format-Table -AutoSize RuleName, ScriptName, Line, Message | Out-String -Width 240 | Write-Host
+          if ($results.Count -gt 0) { throw "PSScriptAnalyzer reported $($results.Count) error(s)." }
