@@ -35,7 +35,7 @@ Contributor plus Role Based Access Control Administrator).
 
 ### From the Azure portal
 
-[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2Fmain.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2FuiFormDefinition.json)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2Fportal.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2FuiFormDefinition.json)
 
 Pick a subscription, a region and a short prefix for the resource names; the latest release is
 deployed into a resource group of its own. No tools needed.

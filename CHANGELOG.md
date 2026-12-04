@@ -5,7 +5,20 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.3.0**.
+- Current version: **1.3.1**.
+
+---
+
+## [1.3.1] - 2026-12-04
+
+### Fixed
+
+- **The Deploy to Azure button opens its form.** The portal refused it with "The uiFormDefinition does
+  not contain $.view.outputs.parameters corresponding to all the required template parameters":
+  `main.json`'s defaults come from the settings files, which Bicep emits as variable references
+  the portal cannot evaluate, so it treated them all as required. The button now deploys a new,
+  thin `Deployment/infrastructure/portal.json` that takes only what the form asks for and passes
+  it to `main.bicep`.
 
 ---
 

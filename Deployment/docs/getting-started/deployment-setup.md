@@ -169,7 +169,8 @@ jobs:
 ## Deploying without the scripts
 
 The **Deploy to Azure** button in the [README](../../../README.md#quick-start) deploys
-`Deployment/infrastructure/main.json` from the portal, with a form
+`Deployment/infrastructure/portal.json` from the portal — a thin wrapper around `main.json` with
+only the parameters the portal can handle — with a form
 (`Deployment/infrastructure/uiFormDefinition.json`) that asks for the region and the naming prefix,
 region code and environment (`namingOverrides`), and deploys the latest GitHub Release.
 

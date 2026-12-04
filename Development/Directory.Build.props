@@ -6,7 +6,7 @@
     <Copyright>Copyright 2026 Azure Certificate Automation contributors</Copyright>
     <NeutralLanguage>en</NeutralLanguage>
     <!-- Keep in sync with /CHANGELOG.md's "Current version" (repo root). Flows into AssemblyInformationalVersionAttribute, which AutoCert.App's Constants.ApplicationVersion reads (used as the ACME client's User-Agent). -->
-    <Version>1.3.0</Version>
+    <Version>1.3.1</Version>
     <!-- The .NET SDK otherwise auto-appends "+<git-commit-sha>" to InformationalVersion (from
          SourceRevisionId) whenever it detects a git repo — noisy where this version is displayed
          (web UI footer, ACME User-Agent). Version above is the whole story; CHANGELOG.md/git

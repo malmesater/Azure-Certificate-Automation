@@ -22,9 +22,9 @@ jobs:
     # Windows, matching where the solution is developed and released from.
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -38,9 +38,9 @@ jobs:
       run:
         working-directory: Development/src/AutoCert.App/ClientApp
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
           cache: npm
@@ -55,7 +55,7 @@ jobs:
     name: Bicep compile and ARM JSON drift
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # Pinned to the version the committed ARM JSON was compiled with; the drift check ignores
       # the generator version line, but a different compiler could still emit different JSON.
@@ -70,7 +70,7 @@ jobs:
     name: PowerShell script analysis
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: PSScriptAnalyzer (errors only)
         shell: pwsh
