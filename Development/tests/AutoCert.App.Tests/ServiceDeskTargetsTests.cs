@@ -21,7 +21,7 @@ public sealed class ServiceDeskTargetsTests
     {
         var properties = new Dictionary<string, string>();
 
-        AppSettingsService.ApplyServiceDeskTargets(Upsert("zendesk-1", "Zammad", "https://desk.example.com/", fields: new()
+        AppSettingsService.ApplyServiceDeskTargets(Upsert("zammad1", "Zammad", "https://desk.example.com/", fields: new()
         {
             ["ApiToken"] = "token-value",
             ["Group"] = "Certificates",
@@ -38,7 +38,23 @@ public sealed class ServiceDeskTargetsTests
         // The credential must not be in the serialized blob — it gets its own app setting so it
         // stays swappable for a Key Vault reference.
         Assert.DoesNotContain("token-value", properties[TargetsJsonKey], StringComparison.Ordinal);
-        Assert.Equal("token-value", properties["AutoCert__ServiceDesk__zendesk-1__ApiToken"]);
+        Assert.Equal("token-value", properties["AutoCert__ServiceDesk__zammad1__ApiToken"]);
+    }
+
+    [Theory]
+    [InlineData("49c0452c-715f-46cd-bf05-49a587d83685")]
+    [InlineData("has space")]
+    [InlineData("dot.ted")]
+    public void ApplyServiceDeskTargets_WithAnIdThatIsNotAValidAppSettingName_IsRejectedAsABadRequest(string id)
+    {
+        // A hyphenated GUID used to reach ARM as an app setting name and come back as a 500
+        // ("AppSetting with name ... is not allowed").
+        var properties = new Dictionary<string, string>();
+
+        Assert.Throws<ArgumentException>(() => AppSettingsService.ApplyServiceDeskTargets(
+            Upsert(id, "Zammad", "https://desk.example.com/", fields: new() { ["ApiToken"] = "token-value" }), properties));
+
+        Assert.Empty(properties);
     }
 
     [Fact]

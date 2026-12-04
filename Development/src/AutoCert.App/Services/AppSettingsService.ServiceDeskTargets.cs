@@ -51,6 +51,14 @@ public partial class AppSettingsService
             var targets = LoadServiceDeskTargets(properties);
             var upsert = request.ServiceDeskTargetUpsert;
 
+            // The id becomes part of an app setting name (AutoCert__ServiceDesk__{id}__ApiToken), and
+            // Azure rejects anything but letters, digits and underscores there. Refuse it here as a
+            // 400 with a reason instead of letting the ARM write fail as an opaque 500.
+            if (!string.IsNullOrWhiteSpace(upsert.Id) && !upsert.Id.All(character => char.IsAsciiLetterOrDigit(character) || character == '_'))
+            {
+                throw new ArgumentException("A service desk target id may only contain letters, digits and underscores.", nameof(request));
+            }
+
             // Same client-generated-id-for-a-new-entry convention as AcmeAccountUpsert/WebhookTargetUpsert.
             var existingIndex = !string.IsNullOrWhiteSpace(upsert.Id) ? targets.FindIndex(target => target.Id == upsert.Id) : -1;
             var existing = existingIndex >= 0 ? targets[existingIndex] : null;

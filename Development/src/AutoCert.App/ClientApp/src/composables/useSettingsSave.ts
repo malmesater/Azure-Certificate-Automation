@@ -46,9 +46,13 @@ export function useSettingsSave(emit: SettingsSaveEmit) {
   return { saving, save };
 }
 
-/** A client-side id for a brand-new entry, so it stays editable before the restart+reload that would otherwise hand one back. */
+/**
+ * A client-side id for a brand-new entry, so it stays editable before the restart+reload that would otherwise hand one back.
+ * Hyphen-free: some entries (service desk targets) put the id into an app setting name, and Azure
+ * rejects hyphens there ("AppSetting with name ... is not allowed"). Matches the server's own `Guid.ToString("n")`.
+ */
 export function newEntryId(existingId: string | null): string {
-  return existingId ?? crypto.randomUUID();
+  return existingId ?? crypto.randomUUID().replaceAll('-', '');
 }
 
 /** Replaces the entry with the same id, or appends it. */

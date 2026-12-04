@@ -1,7 +1,7 @@
 # Contributing
 
-Thanks for your interest in Azure Certificate Automation. Bug reports, questions and pull requests
-are all welcome.
+Thanks for your interest in Azure Certificate Automation. Bug reports and questions are all welcome.
+Azure Certificate is allowed to use for everyone.
 
 ## How this repository is maintained
 

@@ -5,7 +5,23 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.3.1**.
+- Current version: **1.3.2**.
+
+---
+
+## [1.3.2] - 2026-12-04
+
+### Fixed
+
+- **Saving a service desk target in the web UI no longer fails with HTTP 500.** A new target got an
+  id from `crypto.randomUUID()`, which contains hyphens, and the server put that id into the name of
+  the target's credential app setting (`AutoCert__ServiceDesk__{id}__ApiToken`). Azure rejects
+  hyphens in app setting names ("AppSetting with name … is not allowed"), so the write to the
+  Function App's settings failed and surfaced as a 500. The web UI now creates ids without hyphens
+  (the same format the server itself generates), and the server answers `400` with a reason, instead
+  of `500`, for any id that could not be used in an app setting name (anything other than letters,
+  digits and underscores).
+  Existing service desk targets are unaffected: none could have been saved with a hyphenated id.
 
 ---
 
@@ -19,6 +35,8 @@ running deployment, a PATCH version fixes something that already shipped.
   the portal cannot evaluate, so it treated them all as required. The button now deploys a new,
   thin `Deployment/infrastructure/portal.json` that takes only what the form asks for and passes
   it to `main.bicep`.
+
+- **Updated contributing.**
 
 ---
 
