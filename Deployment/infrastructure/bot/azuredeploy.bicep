@@ -234,11 +234,27 @@ module privateEndpointSubnet 'modules/private_endpoint_subnet.bicep' = if (creat
     createPrivateEndpointSubnet ? enterprise.network.vnet.resourceGroup : resourceGroup().name
   )
   params: {
+    location: location
     vnetName: enterprise.network.vnet.name
     subnetName: enterprise.network.privateEndpointSubnetName
     addressPrefix: enterprise.network.?privateEndpointSubnetAddressPrefix ?? ''
+    nsgName: privateEndpointNsgName
+    nsgExists: enterprise.network.?privateEndpointSubnetStatus.?nsgExists ?? false
+    routeTableName: privateEndpointRouteTableName
+    routeTableExists: enterprise.network.?privateEndpointSubnetStatus.?routeTableExists ?? false
+    nsgTags: tagsByResource[?'Microsoft.Network/networkSecurityGroups'] ?? {}
+    routeTableTags: tagsByResource[?'Microsoft.Network/routeTables'] ?? {}
   }
 }
+
+// The NSG and route table attached to a newly created private endpoint subnet: the names the user
+// gave, otherwise AutoCert's naming standard from main.bicep (resourceNames).
+var privateEndpointNsgName = !empty(enterprise.network.?privateEndpointSubnetNsgName ?? '')
+  ? enterprise.network.?privateEndpointSubnetNsgName ?? ''
+  : resourceNames.?privateEndpointNsgName ?? 'nsg-autocert-pe'
+var privateEndpointRouteTableName = !empty(enterprise.network.?privateEndpointSubnetRouteTableName ?? '')
+  ? enterprise.network.?privateEndpointSubnetRouteTableName ?? ''
+  : resourceNames.?privateEndpointRouteTableName ?? 'rt-autocert-pe'
 
 // Full VNet resource ID (as opposed to the two subnet IDs above) — only needed to link a
 // newly-created Private DNS zone to it below.
@@ -1563,8 +1579,7 @@ module alerts 'modules/alerts.bicep' = if (isEnterprise) {
   name: 'deploy-alerts'
   params: {
     location: location
-    functionAppResourceId: functionApp.id
-    workspaceResourceId: logAnalyticsWorkspaceResourceId
+    appInsightsResourceId: appInsights.id
     actionGroupResourceId: enterprise.monitoring.actionGroupResourceId
     alertEmails: enterprise.monitoring.alertEmails
   }

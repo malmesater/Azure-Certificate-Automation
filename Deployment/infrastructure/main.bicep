@@ -292,6 +292,12 @@ var userAssignedIdentityName = joinName([cp, abbr.userAssignedIdentity, workload
 // deployment may well have both.
 var functionAppIdentityName = joinName([cp, abbr.userAssignedIdentity, workload, 'app', regionCode, instance, envToken, suffix], sep)
 
+// Enterprise mode only: the NSG and route table attached to a private endpoint subnet the
+// deployment creates (they live in the VNet's resource group). The 'pe' token says what they
+// belong to. Abbreviations fall back for naming.settings.json files written before these existed.
+var privateEndpointNsgName = joinName([cp, abbr.?networkSecurityGroup ?? 'nsg', workload, 'pe', regionCode, instance, envToken, suffix], sep)
+var privateEndpointRouteTableName = joinName([cp, abbr.?routeTable ?? 'rt', workload, 'pe', regionCode, instance, envToken, suffix], sep)
+
 var botResourceNames = {
   functionAppName: functionAppName
   appServicePlanName: appServicePlanName
@@ -305,6 +311,8 @@ var botResourceNames = {
   eventGridSubscriptionName: settings.fixedNames.eventGridSubscriptionName
   userAssignedIdentityName: userAssignedIdentityName
   functionAppIdentityName: functionAppIdentityName
+  privateEndpointNsgName: privateEndpointNsgName
+  privateEndpointRouteTableName: privateEndpointRouteTableName
 }
 
 // -- Resource group name -------------------------------------------------------

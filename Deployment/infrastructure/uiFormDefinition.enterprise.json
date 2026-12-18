@@ -383,7 +383,61 @@
               "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
               "options": {
                 "style": "Info",
-                "text": "[concat('Address space of ', steps('network').vnet.name, ': ', steps('network').vnet.addressSpace, '. Subnets already in it: ', if(empty(steps('network').subnetQuery.transformed.used), '(none)', steps('network').subnetQuery.transformed.used), '. The subnet is created with private endpoint network policies disabled and no NSG or route table. Creating it needs Network Contributor on the virtual network; an Azure Policy that requires an NSG on every subnet will block it, so then ask your platform team to create the subnet instead.')]"
+                "text": "[concat('Address space of ', steps('network').vnet.name, ': ', steps('network').vnet.addressSpace, '. Subnets already in it: ', if(empty(steps('network').subnetQuery.transformed.used), '(none)', steps('network').subnetQuery.transformed.used), '. Creating the subnet needs Network Contributor on the virtual network.')]"
+              }
+            },
+            {
+              "name": "attachmentQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "[concat('resources | where type in~ (\"microsoft.network/networksecuritygroups\", \"microsoft.network/routetables\") and subscriptionId =~ \"', steps('network').vnet.subscriptionId, '\" and resourceGroup =~ \"', steps('network').vnet.resourceGroup, '\" | project name = tolower(name), resourceKind = iff(type =~ \"microsoft.network/networksecuritygroups\", \"nsg\", \"rt\")')]",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "nsgNames": "join(',', data[?resourceKind == 'nsg'].name)",
+                  "routeTableNames": "join(',', data[?resourceKind == 'rt'].name)"
+                }
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetNsgName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Network security group",
+              "placeholder": "Empty: AutoCert's standard name",
+              "toolTip": "Attached to the new subnet, in the virtual network's resource group. Leave empty for AutoCert's standard name. The name of an NSG that already exists there attaches that NSG as it is, without changing it; any other name creates a new one with Azure's default rules.",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "constraints": {
+                "required": false,
+                "regex": "^$|^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$",
+                "validationMessage": "1-80 characters: letters, digits, '_', '.' and '-'. Must start with a letter or digit and end with a letter, digit or '_'."
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetRouteTableName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Route table",
+              "placeholder": "Empty: AutoCert's standard name",
+              "toolTip": "Attached to the new subnet, in the virtual network's resource group. Leave empty for AutoCert's standard name. The name of a route table that already exists there attaches it as it is, without changing it; any other name creates a new, empty route table.",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "constraints": {
+                "required": false,
+                "regex": "^$|^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$",
+                "validationMessage": "1-80 characters: letters, digits, '_', '.' and '-'. Must start with a letter or digit and end with a letter, digit or '_'."
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetAttachmentInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "options": {
+                "style": "Info",
+                "text": "[concat('Both go in ', steps('network').vnet.resourceGroup, ', next to the virtual network, not with AutoCert''s resources. Network security group: ', if(empty(steps('network').newPrivateEndpointSubnetNsgName), concat(steps('basics').namingSection.customerPrefix, '-nsg-autocert-pe-<region code>-', steps('basics').namingSection.instance, '-<environment>, created'), if(contains(concat(',', coalesce(steps('network').attachmentQuery.transformed.nsgNames, ''), ','), concat(',', toLower(steps('network').newPrivateEndpointSubnetNsgName), ',')), concat(steps('network').newPrivateEndpointSubnetNsgName, ', already exists: attached as it is'), concat(steps('network').newPrivateEndpointSubnetNsgName, ', created'))), '. Route table: ', if(empty(steps('network').newPrivateEndpointSubnetRouteTableName), concat(steps('basics').namingSection.customerPrefix, '-rt-autocert-pe-<region code>-', steps('basics').namingSection.instance, '-<environment>, created empty'), if(contains(concat(',', coalesce(steps('network').attachmentQuery.transformed.routeTableNames, ''), ','), concat(',', toLower(steps('network').newPrivateEndpointSubnetRouteTableName), ',')), concat(steps('network').newPrivateEndpointSubnetRouteTableName, ', already exists: attached as it is'), concat(steps('network').newPrivateEndpointSubnetRouteTableName, ', created empty'))), '. A new NSG has only Azure''s default rules, which allow traffic from the virtual network and peered networks; add routes to a new route table yourself if needed. Private endpoint network policies are enabled, so both apply to the private endpoints. An Azure Policy that denies new NSGs or route tables blocks this; then ask your platform team to create the subnet.')]"
               }
             },
             {
@@ -879,6 +933,12 @@
             "integrationSubnetName": "[steps('network').integrationSubnet]",
             "privateEndpointSubnetName": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetName, steps('network').privateEndpointSubnet)]",
             "privateEndpointSubnetAddressPrefix": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetPrefix, '')]",
+            "privateEndpointSubnetNsgName": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetNsgName, '')]",
+            "privateEndpointSubnetRouteTableName": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetRouteTableName, '')]",
+            "privateEndpointSubnetStatus": {
+              "nsgExists": "[and(equals(steps('network').privateEndpointSubnetMode, 'new'), not(empty(steps('network').newPrivateEndpointSubnetNsgName)), contains(concat(',', coalesce(steps('network').attachmentQuery.transformed.nsgNames, ''), ','), concat(',', toLower(steps('network').newPrivateEndpointSubnetNsgName), ',')))]",
+              "routeTableExists": "[and(equals(steps('network').privateEndpointSubnetMode, 'new'), not(empty(steps('network').newPrivateEndpointSubnetRouteTableName)), contains(concat(',', coalesce(steps('network').attachmentQuery.transformed.routeTableNames, ''), ','), concat(',', toLower(steps('network').newPrivateEndpointSubnetRouteTableName), ',')))]"
+            },
             "routeAllTrafficThroughVnet": "[steps('network').routeAll]"
           },
           "privateDnsZones": {

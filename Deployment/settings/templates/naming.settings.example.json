@@ -30,7 +30,9 @@
     "appInsights": "appi",
     "logAnalytics": "log",
     "eventGridSystemTopic": "egst",
-    "userAssignedIdentity": "id"
+    "userAssignedIdentity": "id",
+    "networkSecurityGroup": "nsg",
+    "routeTable": "rt"
   },
 
   "resourceGroups": {

@@ -27,6 +27,10 @@ type resourceNamesType = {
   // Enterprise mode only: the user-assigned identity the Function App itself runs as. Separate
   // from userAssignedIdentityName above, which names the optional distribution identity.
   functionAppIdentityName: string?
+  // Enterprise mode only: standard names for the NSG and route table attached to a private
+  // endpoint subnet this deployment creates (enterprise.network.privateEndpointSubnetAddressPrefix).
+  privateEndpointNsgName: string?
+  privateEndpointRouteTableName: string?
 }
 
 @export()
@@ -75,6 +79,12 @@ type enterpriseVnetType = {
 }
 
 @export()
+type enterprisePrivateEndpointSubnetStatusType = {
+  nsgExists: bool
+  routeTableExists: bool
+}
+
+@export()
 type enterpriseNetworkType = {
   vnet: enterpriseVnetType
   // Outbound VNet integration subnet. Must be empty and delegated to 'Microsoft.App/environments'
@@ -88,6 +98,15 @@ type enterpriseNetworkType = {
   // Empty or absent = the subnet already exists. Deploy.ps1 -Enterprise clears it when the
   // subnet is already there, so re-running a deployment never rewrites an existing subnet.
   privateEndpointSubnetAddressPrefix: string?
+  // Optional, only used when the subnet is created (above). The NSG and route table attached to
+  // the new subnet, in the VNet's resource group. Empty or absent = AutoCert's naming standard
+  // (resourceNames.privateEndpointNsgName / privateEndpointRouteTableName). A name that already
+  // exists there is attached as it is and never modified (see privateEndpointSubnetStatus).
+  privateEndpointSubnetNsgName: string?
+  privateEndpointSubnetRouteTableName: string?
+  // Set by Deploy.ps1 -Enterprise's preflight and by the portal form, not by hand: whether the two
+  // names above already exist. Absent = neither exists, both are created.
+  privateEndpointSubnetStatus: enterprisePrivateEndpointSubnetStatusType?
   // Function App's vnetRouteAllEnabled — true routes ALL outbound traffic through the
   // integration subnet, and therefore through whatever route table the platform team put on it.
   routeAllTrafficThroughVnet: bool

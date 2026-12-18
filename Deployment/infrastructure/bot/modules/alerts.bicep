@@ -3,11 +3,8 @@ targetScope = 'resourceGroup'
 @description('Azure region for the alert rule resources. Action groups and metric alerts are \'global\' regardless; only the log-based (scheduled query) alerts use this.')
 param location string
 
-@description('Full ARM resource ID of the Function App the Http5xx metric alert watches.')
-param functionAppResourceId string
-
-@description('Full ARM resource ID of the platform-owned Log Analytics workspace the log-based alerts query. Application Insights is workspace-based (see azuredeploy.bicep\'s appInsights resource), so traces/exceptions are queryable directly from the workspace — no separate Application Insights scope needed.')
-param workspaceResourceId string
+@description('Full ARM resource ID of the Application Insights component every alert below queries. The rules scope to the component, not to its Log Analytics workspace: the classic table names (traces/exceptions/requests, which modules/workspace_saved_queries.bicep uses too) only resolve with the component as scope. With the workspace as scope, rule creation fails with "Failed to resolve table expression named \'traces\'".')
+param appInsightsResourceId string
 
 @description('Full ARM resource ID of an EXISTING action group to notify. Takes priority over alertEmails when both are non-empty. Leave empty together with alertEmails to deploy alerts with no receiver (see enterprise.settings.json\'s _monitoring_comment — the Phase 19 webhook/service-desk/e-mail channels may already cover you).')
 param actionGroupResourceId string = ''
@@ -39,8 +36,8 @@ resource newActionGroup 'Microsoft.Insights/actionGroups@2023-01-01' = if (creat
 }
 
 // Same classic table names (traces/exceptions, not AppTraces/AppExceptions) that
-// modules/workspace_saved_queries.bicep already standardized on — see that module's own comment
-// for why. The renewal-failure query deliberately covers BOTH the renewal scheduler's own message
+// modules/workspace_saved_queries.bicep already standardized on, which is why every rule scopes to
+// appInsightsResourceId (see that parameter). The renewal-failure query deliberately covers BOTH the renewal scheduler's own message
 // ("Automatic certificate renewal failed", CertificateRenewalSchedulerOrchestrator.cs) and the
 // issuance sub-orchestrator's ("Certificate issuance failed", CertificateIssuanceOrchestrator.cs)
 // — the scheduler wraps and retries issuance failures, so either message alone would miss cases
@@ -56,7 +53,7 @@ resource renewalFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-
     evaluationFrequency: 'PT15M'
     windowSize: 'PT15M'
     scopes: [
-      workspaceResourceId
+      appInsightsResourceId
     ]
     criteria: {
       allOf: [
@@ -99,7 +96,7 @@ resource distributionFailureAlert 'Microsoft.Insights/scheduledQueryRules@2023-0
     evaluationFrequency: 'PT15M'
     windowSize: 'PT15M'
     scopes: [
-      workspaceResourceId
+      appInsightsResourceId
     ]
     criteria: {
       allOf: [
@@ -144,7 +141,7 @@ resource certificateNearExpiryAlert 'Microsoft.Insights/scheduledQueryRules@2023
     evaluationFrequency: 'PT15M'
     windowSize: 'PT1H'
     scopes: [
-      workspaceResourceId
+      appInsightsResourceId
     ]
     criteria: {
       allOf: [
@@ -172,38 +169,45 @@ resource certificateNearExpiryAlert 'Microsoft.Insights/scheduledQueryRules@2023
   }
 }
 
-// The one alert in this module that isn't log-based: a plain platform metric, so it keeps working
-// even if Application Insights or Log Analytics ingestion itself is degraded.
-resource http5xxAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
-  name: 'alert-autocert-http-5xx'
-  location: 'global'
+// HTTP 5xx responses, from Application Insights' request telemetry. Not a platform metric alert:
+// Flex Consumption apps do not publish the Http5xx metric that App Service plans do (their metrics
+// are execution counts, memory, CPU and instance count), so a metric alert on it fails with
+// "Couldn't find a metric named Http5xx". Named -log so it never collides with the old metric alert.
+resource http5xxAlert 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: 'alert-autocert-http-5xx-log'
+  location: location
   properties: {
+    displayName: 'AutoCert - HTTP 5xx responses'
+    description: 'The web UI or API returned server errors (HTTP 5xx).'
     severity: 2
     enabled: true
-    scopes: [
-      functionAppResourceId
-    ]
     evaluationFrequency: 'PT5M'
     windowSize: 'PT15M'
+    scopes: [
+      appInsightsResourceId
+    ]
     criteria: {
-      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
       allOf: [
         {
-          name: 'Http5xx'
-          metricNamespace: 'Microsoft.Web/sites'
-          metricName: 'Http5xx'
+          query: '''
+            requests
+            | where toint(resultCode) >= 500
+          '''
+          timeAggregation: 'Count'
           operator: 'GreaterThan'
           threshold: 0
-          timeAggregation: 'Total'
-          criterionType: 'StaticThresholdCriterion'
+          failingPeriods: {
+            numberOfEvaluationPeriods: 1
+            minFailingPeriodsToAlert: 1
+          }
         }
       ]
     }
-    actions: hasActionGroup ? [
-      {
-        actionGroupId: effectiveActionGroupResourceId
-      }
-    ] : []
+    actions: {
+      actionGroups: hasActionGroup ? [
+        effectiveActionGroupResourceId
+      ] : []
+    }
     autoMitigate: true
   }
 }

@@ -59,6 +59,13 @@ function Assert-EnterpriseSettings {
         $problems.Add("network.privateEndpointSubnetAddressPrefix '$peSubnetPrefix' is not an IPv4 range from /16 to /28 (for example 10.0.1.0/27). Leave it empty when the private endpoint subnet already exists.")
     }
 
+    foreach ($field in 'privateEndpointSubnetNsgName', 'privateEndpointSubnetRouteTableName') {
+        $value = $Settings.network.$field
+        if ($value -and $value -notmatch '^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$') {
+            $problems.Add("network.$field '$value' is not a valid name: 1-80 letters, digits, '_', '.' or '-', starting with a letter or digit and ending with a letter, digit or '_'. Leave it empty for AutoCert's standard name.")
+        }
+    }
+
     if (-not $Settings.network.routeAllTrafficThroughVnet) {
         $warnings.Add("network.routeAllTrafficThroughVnet is false: outbound traffic will bypass the integration subnet's route table, so your hub firewall will not see the bot's egress.")
     }
@@ -259,6 +266,40 @@ function Assert-EnterprisePreflight {
         }
 
         Write-Host "    Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' does not exist; it will be created with address range $peSubnetPrefix (needs Network Contributor on the VNet)." -ForegroundColor DarkGray
+
+        # The NSG and route table attached to the new subnet, in the VNet's resource group. A name
+        # given here that already exists is attached as it is: the template must not PUT it, which
+        # would replace its rules/routes. An empty name means AutoCert's standard name, which the
+        # template derives and creates together with the subnet (it only ever exists already after
+        # an earlier attempt of this same deployment failed half-way).
+        $nsgExists = $false
+        $nsgName = $Settings.network.privateEndpointSubnetNsgName
+        if ($nsgName) {
+            $null = az network nsg show --resource-group $Settings.network.vnet.resourceGroup --name $nsgName --query id -o tsv @vnetSubscriptionArgs 2>$null
+            $nsgExists = ($LASTEXITCODE -eq 0)
+            $nsgAction = if ($nsgExists) { 'exists; attached as it is' } else { 'will be created' }
+            Write-Host "    Network security group '$nsgName' $nsgAction." -ForegroundColor DarkGray
+        }
+        else {
+            Write-Host "    Network security group: AutoCert's standard name, created in '$($Settings.network.vnet.resourceGroup)'." -ForegroundColor DarkGray
+        }
+
+        $routeTableExists = $false
+        $routeTableName = $Settings.network.privateEndpointSubnetRouteTableName
+        if ($routeTableName) {
+            $null = az network route-table show --resource-group $Settings.network.vnet.resourceGroup --name $routeTableName --query id -o tsv @vnetSubscriptionArgs 2>$null
+            $routeTableExists = ($LASTEXITCODE -eq 0)
+            $routeTableAction = if ($routeTableExists) { 'exists; attached as it is' } else { 'will be created' }
+            Write-Host "    Route table '$routeTableName' $routeTableAction." -ForegroundColor DarkGray
+        }
+        else {
+            Write-Host "    Route table: AutoCert's standard name, created in '$($Settings.network.vnet.resourceGroup)'." -ForegroundColor DarkGray
+        }
+
+        $Settings.network | Add-Member -MemberType NoteProperty -Name 'privateEndpointSubnetStatus' -Force -Value ([pscustomobject]@{
+            nsgExists        = $nsgExists
+            routeTableExists = $routeTableExists
+        })
     }
     else {
         $peSubnet = $peSubnetJson | ConvertFrom-Json

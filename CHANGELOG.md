@@ -5,7 +5,36 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.4.3**.
+- Current version: **1.4.4**.
+
+---
+
+## [1.4.4] - 2026-12-18
+
+### Added
+
+- **A private endpoint subnet the Enterprise deployment creates now gets an NSG and a route
+  table.** Both are placed in the virtual network's subscription and resource group, not with
+  AutoCert's resources, and private endpoint network policies are enabled so they apply to the
+  endpoints' traffic. Names follow AutoCert's naming standard (`<prefix>-nsg-autocert-pe-<region>-<instance>-<env>`
+  and `-rt-`) unless you give your own: in the "Deploy to Azure (Enterprise)" form under
+  **Create a new subnet**, or with `network.privateEndpointSubnetNsgName` /
+  `privateEndpointSubnetRouteTableName` for `Deploy.ps1 -Enterprise`. A name that already exists
+  there is attached as it is and never modified; otherwise the NSG is created with Azure's default
+  rules and the route table empty. A subnet that already exists is still never changed.
+
+### Fixed
+
+- **Enterprise deployment: alert rules failed.** The three log alerts (renewal failure,
+  distribution failure, certificate near expiry) queried the Log Analytics workspace with the
+  classic Application Insights table names, which only resolve on the Application Insights
+  resource: "Failed to resolve table expression named 'traces'". They now scope to the Application
+  Insights resource.
+- **Enterprise deployment: the HTTP 5xx alert failed** with "Couldn't find a metric named Http5xx":
+  Flex Consumption apps don't publish that metric. It is now a log alert on Application Insights'
+  request telemetry (`alert-autocert-http-5xx-log`, HTTP status 500 and up).
+- **Enterprise deployment: the App Service plan's diagnostic setting failed** with "CategoryGroup:
+  'allLogs' is not supported": a plan has no log categories. It now sends metrics only.
 
 ---
 

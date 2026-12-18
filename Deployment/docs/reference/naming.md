@@ -87,6 +87,12 @@ With these settings (`customerPrefix: "contoso"`, location `swedencentral` with
 | Log Analytics | `contoso-log-autocert-sc-01-p` | `contoso-log-autocert-sc-02-p` |
 | Event Grid System Topic | `contoso-egst-autocert-sc-01-p` | `contoso-egst-autocert-sc-02-p` |
 | User-Assigned Identity | `contoso-id-autocert-sc-01-p` | `contoso-id-autocert-sc-02-p` |
+| Private endpoint subnet's NSG (Enterprise, when the deployment creates the subnet) | `contoso-nsg-autocert-pe-sc-01-p` | `contoso-nsg-autocert-pe-sc-02-p` |
+| Private endpoint subnet's route table (same) | `contoso-rt-autocert-pe-sc-01-p` | `contoso-rt-autocert-pe-sc-02-p` |
+
+The NSG and route table are created in the virtual network's resource group, not in the bot's. Their
+abbreviations are `networkSecurityGroup` (`nsg`) and `routeTable` (`rt`) under `abbreviations`;
+a `naming.settings.json` written before they existed uses those defaults.
 
 ## Several instances side by side
 

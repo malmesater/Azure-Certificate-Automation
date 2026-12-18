@@ -77,11 +77,25 @@ Two subnets in the VNet, and they must be different subnets:
   If the private endpoint subnet doesn't exist yet, the deployment can create it: set
   `network.privateEndpointSubnetAddressPrefix` to a free range in the VNet (for example
   `10.0.1.0/27`; `/28` is the smallest that fits), or pick **Create a new subnet** in the portal
-  form. The subnet is created with private endpoint network policies disabled and no NSG or
-  route table. That needs Network Contributor on the VNet, and an Azure Policy that requires an NSG
-  on every subnet blocks it. In both cases, ask the platform team to create the subnet instead.
-  An existing subnet is never changed: `Deploy.ps1` ignores the prefix when the subnet is already
-  there. The integration subnet is never created for you.
+  form. The new subnet gets a network security group and a route table attached, and private
+  endpoint network policies enabled so both apply to the endpoints' traffic:
+
+  - Both are placed in the **VNet's** subscription and resource group, next to the network, not
+    with AutoCert's resources.
+  - Their names come from `network.privateEndpointSubnetNsgName` and
+    `network.privateEndpointSubnetRouteTableName` (or the form's fields). Empty means AutoCert's
+    naming standard: `<prefix>-nsg-autocert-pe-<region>-<instance>-<env>` and
+    `<prefix>-rt-autocert-pe-<region>-<instance>-<env>` (see
+    [Resource naming](../../reference/naming.md)).
+  - A name that already exists in the VNet's resource group is attached as it is and never
+    modified. Any other name is created: the NSG with Azure's default rules only (traffic from
+    the virtual network and peered networks is allowed, inbound internet traffic is denied), the
+    route table empty, for the platform team to add routes to.
+
+  Creating them needs Network Contributor on the VNet's resource group, and an Azure Policy that
+  denies new subnets, NSGs or route tables blocks it. In both cases, ask the platform team to create
+  the subnet instead. An existing subnet is never changed: `Deploy.ps1` ignores the prefix (and the
+  two names) when the subnet is already there. The integration subnet is never created for you.
 
 `Deployment/Deploy.ps1 -Enterprise` checks the integration subnet's delegation and both subnets'
 existence with read-only `az` calls before deploying anything — see
@@ -142,7 +156,7 @@ another tenant, deploy with `Deploy.ps1 -Enterprise` instead.
 | Step | What you choose | Notes |
 | --- | --- | --- |
 | Basics | Subscription, region, names | Same naming as the standard button, see [Resource naming](../../reference/naming.md). The virtual network must be in the region you pick |
-| Network | Virtual network, integration subnet, private endpoint subnet | Lists every virtual network in the region that you can read, in any subscription. The integration subnet list only shows subnets delegated to `Microsoft.App/environments`; the private endpoint list only shows subnets without a delegation. Choose **Create a new subnet** to have the deployment add the private endpoint subnet (name and a free address range; the form shows the VNet's address space and the ranges already in use) |
+| Network | Virtual network, integration subnet, private endpoint subnet | Lists every virtual network in the region that you can read, in any subscription. The integration subnet list only shows subnets delegated to `Microsoft.App/environments`; the private endpoint list only shows subnets without a delegation. Choose **Create a new subnet** to have the deployment add the private endpoint subnet (name and a free address range; the form shows the VNet's address space and the ranges already in use), with an NSG and a route table in the VNet's resource group: leave their names empty for AutoCert's standard names, or give your own (an existing one is attached unchanged) |
 | Private DNS | Who registers the private endpoints, and the zones' resource group | The form checks which of the five `privatelink` zones exist and are linked to your virtual network. Missing ones are created and linked, as with `Deploy.ps1` |
 | Monitoring | Log Analytics workspace, alert receivers | An existing (central) workspace, or a new one in AutoCert's resource group |
 | Security | Client ID from Pre-install.ps1, managed identity, storage and Key Vault protection | The form only checks that the client ID is a GUID; it does not look the app registration up. Copy the Application (client) ID, not the object ID. Purge protection must be confirmed, the same as `-AcceptPurgeProtection` |
@@ -317,6 +331,7 @@ wondering "what happens if I leave this empty", the **If empty / not set** colum
 | `integrationSubnetName` | **Live** — Function App VNet integration | **Required** | Deployment fails validation. Pre-flight also confirms the `Microsoft.App/environments` delegation exists — it is never added for you |
 | `privateEndpointSubnetName` | **Live** — hosts all five private endpoints | **Required** | Deployment fails validation. Pre-flight confirms it exists, unless `privateEndpointSubnetAddressPrefix` is set |
 | `privateEndpointSubnetAddressPrefix` | **Live** — creates the private endpoint subnet | Optional | Empty — the subnet must already exist. Set (e.g. `10.0.1.0/27`, `/16`–`/28`) to create it when it is missing; ignored when the subnet exists, and with `-SkipEnterprisePreflight`. Needs Network Contributor on the VNet |
+| `privateEndpointSubnetNsgName`, `privateEndpointSubnetRouteTableName` | **Live** — NSG and route table for a subnet the deployment creates | Optional | AutoCert's standard names, created in the VNet's resource group. An existing name there is attached unchanged. Ignored unless the subnet is created |
 | `routeAllTrafficThroughVnet` | **Live** — sets `vnetRouteAllEnabled` | Optional (default `true`) | `true` — leave it, so outbound traffic is subject to your hub's route table. See [firewall-allowlist.md](firewall-allowlist.md) for what that route table needs to permit |
 
 ### `privateDnsZones`

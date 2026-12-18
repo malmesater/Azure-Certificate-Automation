@@ -61,10 +61,15 @@ resource serverfarm 'Microsoft.Web/serverfarms@2025-03-01' existing = if (resour
   name: last(split(targetResourceId, '/'))
 }
 
+// An App Service plan exposes no log categories at all (only AllMetrics), so asking for the
+// 'allLogs' group fails with "CategoryGroup: 'allLogs' is not supported". Metrics only here.
 resource serverfarmDiagnostics 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (resourceType == 'serverfarm') {
   name: name
   scope: serverfarm
-  properties: diagnosticSettingProperties
+  properties: {
+    workspaceId: workspaceResourceId
+    metrics: diagnosticSettingProperties.metrics
+  }
 }
 
 resource vault 'Microsoft.KeyVault/vaults@2025-05-01' existing = if (resourceType == 'vault') {
