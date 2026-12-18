@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "6166547677405086739"
+      "templateHash": "4699066099917413615"
     }
   },
   "definitions": {
@@ -2464,7 +2464,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "8924510322618338227"
+              "templateHash": "11348137612268297596"
             }
           },
           "parameters": {
@@ -2527,7 +2527,7 @@
               "name": "[parameters('keyVaultName')]",
               "location": "[parameters('location')]",
               "tags": "[parameters('tags')]",
-              "properties": "[union(createObject('tenantId', subscription().tenantId, 'sku', createObject('family', 'A', 'name', parameters('keyVaultSkuName')), 'enableRbacAuthorization', true()), if(parameters('isEnterprise'), createObject('enableSoftDelete', true(), 'softDeleteRetentionInDays', parameters('softDeleteRetentionInDays'), 'enablePurgeProtection', parameters('enablePurgeProtection'), 'publicNetworkAccess', 'Disabled', 'networkAcls', createObject('bypass', 'AzureServices', 'defaultAction', 'Deny')), createObject()))]"
+              "properties": "[union(createObject('tenantId', subscription().tenantId, 'sku', createObject('family', 'A', 'name', parameters('keyVaultSkuName')), 'enableRbacAuthorization', true()), if(parameters('isEnterprise'), createObject('enableSoftDelete', true(), 'softDeleteRetentionInDays', parameters('softDeleteRetentionInDays'), 'enablePurgeProtection', if(parameters('enablePurgeProtection'), true(), null()), 'publicNetworkAccess', 'Disabled', 'networkAcls', createObject('bypass', 'AzureServices', 'defaultAction', 'Deny')), createObject()))]"
             }
           ],
           "outputs": {

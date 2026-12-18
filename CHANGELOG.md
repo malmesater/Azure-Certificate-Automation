@@ -5,7 +5,28 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.4.2**.
+- Current version: **1.4.3**.
+
+---
+
+## [1.4.3] - 2026-12-18
+
+### Fixed
+
+- **Enterprise deployment failed with purge protection turned off.** Choosing "off" for Key Vault
+  purge protection (in the "Deploy to Azure (Enterprise)" form, or
+  `dataProtection.enablePurgeProtection: false` with `Deploy.ps1 -Enterprise`) made the Key Vault
+  deployment fail with "The property "enablePurgeProtection" cannot be set to false", because Key
+  Vault's API never accepts false for that property, even on a new vault. The template now leaves
+  the property out instead, so the vault is created without purge protection. A vault that already
+  has purge protection keeps it; that cannot be undone.
+- **"Deploy to Azure (Enterprise)" form: wrong subnet lists and private DNS status.** Azure
+  Resource Graph returns true/false as 1/0, and the form's filters treated 0 as true. So the
+  integration subnet list showed every subnet, not only those delegated to
+  `Microsoft.App/environments`; the private endpoint subnet list was always empty; and the check of
+  which private DNS zones exist passed 1/0 to the template instead of true/false. The form now
+  compares the values explicitly. If you deployed with 1.4.1 or 1.4.2, check that the integration
+  subnet you picked is delegated to `Microsoft.App/environments`.
 
 ---
 

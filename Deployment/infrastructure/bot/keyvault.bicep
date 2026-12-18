@@ -55,10 +55,12 @@ resource keyVault 'Microsoft.KeyVault/vaults@2025-05-01' = {
     isEnterprise ? {
       enableSoftDelete: true
       softDeleteRetentionInDays: softDeleteRetentionInDays
-      // Key Vault's API rejects flipping this from true back to false on an EXISTING vault; sending
-      // it on first creation, in either direction, is unrestricted — see azuredeploy.bicep's
-      // original comment (this block is lifted from there unchanged).
-      enablePurgeProtection: enablePurgeProtection
+      // Key Vault's API never accepts false here, not even when creating a new vault ("The property
+      // enablePurgeProtection cannot be set to false"): the only valid values are true or leaving
+      // the property out. So "off" sends null (omitted), which creates a vault without purge
+      // protection, and leaves an existing vault that already has it unchanged (it cannot be
+      // turned off).
+      enablePurgeProtection: enablePurgeProtection ? true : null
       publicNetworkAccess: 'Disabled'
       networkAcls: {
         bypass: 'AzureServices'
