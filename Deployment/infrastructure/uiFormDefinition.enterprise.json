@@ -1,0 +1,860 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json#",
+  "view": {
+    "kind": "Form",
+    "properties": {
+      "title": "Azure Certificate Automation — Enterprise",
+      "steps": [
+        {
+          "name": "basics",
+          "label": "Basics",
+          "elements": [
+            {
+              "name": "resourceScope",
+              "type": "Microsoft.Common.ResourceScope",
+              "subscription": {
+                "constraints": {
+                  "validations": [
+                    {
+                      "permission": "Microsoft.Resources/subscriptions/resourceGroups/write",
+                      "message": "You need permission to create resource groups in this subscription."
+                    },
+                    {
+                      "permission": "Microsoft.Authorization/roleAssignments/write",
+                      "message": "You need permission to create role assignments (Owner, or Role Based Access Control Administrator) — the deployment grants AutoCert access to its own Key Vault and storage."
+                    }
+                  ]
+                }
+              },
+              "location": {
+                "label": "Region",
+                "toolTip": "The Azure region every resource is created in. Your virtual network must be in the same region."
+              }
+            },
+            {
+              "name": "intro",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": true,
+              "options": {
+                "text": "Deploys AutoCert in Enterprise mode: into your own virtual network, with private endpoints instead of public access, no storage account keys, sign-in (App Service Authentication with app roles) in front of the web UI and API, and diagnostics into Log Analytics. It runs the latest published release from GitHub.",
+                "link": {
+                  "label": "Enterprise deployment guide",
+                  "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#deploy-to-azure-from-github"
+                }
+              }
+            },
+            {
+              "name": "preinstallRequired",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Warning",
+                "text": "Run Deployment/Pre-install.ps1 BEFORE this deployment. It creates the Entra ID app registration with AutoCert's app roles that sign-in needs, and prints the Application (client) ID you enter on the Security step. A template cannot create that app registration, and without it nobody can sign in.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#1-run-pre-installps1-first"
+              }
+            },
+            {
+              "name": "gitHubReachable",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Info",
+                "text": "This deployment and later updates fetch AutoCert from GitHub Releases, so your network must allow AutoCert to reach GitHub. If your firewall must not allow that, deploy with Deployment/Deploy.ps1 -Enterprise from your own release storage account instead.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#github-must-be-reachable"
+              }
+            },
+            {
+              "name": "namingSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Resource names",
+              "elements": [
+                {
+                  "name": "namingInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": true,
+                  "options": {
+                    "text": "Names follow <prefix>-<type>-autocert-<region code>-<instance>-<environment>, for example fabrikam-func-autocert-we-01-p. Function App and Key Vault names are global, so pick a prefix nobody else is likely to use."
+                  }
+                },
+                {
+                  "name": "customerPrefix",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Prefix",
+                  "toolTip": "Short code for your organisation, used at the start of every name.",
+                  "placeholder": "fabrikam",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z][a-z0-9]{1,7}$",
+                    "validationMessage": "2–8 lowercase letters and digits, starting with a letter."
+                  }
+                },
+                {
+                  "name": "regionCode",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Region code",
+                  "defaultValue": "Automatic, from the region above",
+                  "toolTip": "A short token for the region, used in names only. Automatic picks the standard code for the region selected above, for example sc for Sweden Central, we for West Europe and ne for North Europe.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Automatic, from the region above",
+                        "value": "auto"
+                      },
+                      {
+                        "label": "Custom…",
+                        "value": "custom"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "regionCodeCustom",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Custom region code",
+                  "visible": "[equals(steps('basics').namingSection.regionCode, 'custom')]",
+                  "toolTip": "Your own region token, used in names only.",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,3}$",
+                    "validationMessage": "1–3 lowercase letters and digits."
+                  }
+                },
+                {
+                  "name": "instance",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Instance",
+                  "defaultValue": "01",
+                  "toolTip": "Which instance this is, when you run more than one AutoCert in the same subscription and environment. Instance 01 uses the standard names; any other instance also gets its own resource group and storage account.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "01",
+                        "value": "01"
+                      },
+                      {
+                        "label": "02",
+                        "value": "02"
+                      },
+                      {
+                        "label": "03",
+                        "value": "03"
+                      },
+                      {
+                        "label": "04",
+                        "value": "04"
+                      },
+                      {
+                        "label": "05",
+                        "value": "05"
+                      },
+                      {
+                        "label": "06",
+                        "value": "06"
+                      },
+                      {
+                        "label": "07",
+                        "value": "07"
+                      },
+                      {
+                        "label": "08",
+                        "value": "08"
+                      },
+                      {
+                        "label": "09",
+                        "value": "09"
+                      },
+                      {
+                        "label": "10",
+                        "value": "10"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "environment",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Environment",
+                  "defaultValue": "Production (p)",
+                  "toolTip": "The environment token at the end of every name.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Production (p)",
+                        "value": "p"
+                      },
+                      {
+                        "label": "Test (t)",
+                        "value": "t"
+                      },
+                      {
+                        "label": "Development (d)",
+                        "value": "d"
+                      },
+                      {
+                        "label": "Custom…",
+                        "value": "custom"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "environmentCustom",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Custom environment",
+                  "visible": "[equals(steps('basics').namingSection.environment, 'custom')]",
+                  "toolTip": "Your own environment token at the end of every name, for example prod, qa or lab.",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,4}$",
+                    "validationMessage": "1–4 lowercase letters and digits."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "network",
+          "label": "Network",
+          "elements": [
+            {
+              "name": "networkInfo",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": true,
+              "options": {
+                "text": "AutoCert joins an existing virtual network in the region chosen on Basics. It only references two subnets and never changes the virtual network itself. Lists show what you have read access to, across all your subscriptions.",
+                "link": {
+                  "label": "What the two subnets need",
+                  "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#networking"
+                }
+              }
+            },
+            {
+              "name": "vnetQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "[concat('resources | where type =~ \"microsoft.network/virtualnetworks\" and location =~ \"', steps('basics').resourceScope.location.name, '\" | project id, name, resourceGroup, subscriptionId | order by name asc')]",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "list": "data[*].{label: name, description: resourceGroup, value: {id: id, name: name, resourceGroup: resourceGroup, subscriptionId: subscriptionId}}"
+                }
+              }
+            },
+            {
+              "name": "vnet",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Virtual network",
+              "toolTip": "The existing virtual network AutoCert joins. It must be in the same region as the deployment.",
+              "filter": true,
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('network').vnetQuery.transformed.list]"
+              }
+            },
+            {
+              "name": "subnetQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[not(empty(steps('network').vnet))]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "[concat('resources | where id =~ \"', steps('network').vnet.id, '\" | mv-expand subnet = properties.subnets | project name = tostring(subnet.name), delegated = tostring(subnet.properties.delegations) contains \"Microsoft.App/environments\", anyDelegation = array_length(subnet.properties.delegations) > 0 | order by name asc')]",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "integration": "data[?delegated].{label: name, value: name}",
+                  "privateEndpoint": "data[?!anyDelegation].{label: name, value: name}"
+                }
+              }
+            },
+            {
+              "name": "integrationSubnet",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Integration subnet",
+              "toolTip": "Used for the Function App's outbound VNet integration. Only subnets delegated to Microsoft.App/environments are listed; the subnet must be empty of other resources.",
+              "visible": "[not(empty(steps('network').vnet))]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('network').subnetQuery.transformed.integration]"
+              }
+            },
+            {
+              "name": "noDelegatedSubnet",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(length(steps('network').subnetQuery.transformed.integration), 0))]",
+              "options": {
+                "style": "Error",
+                "text": "This virtual network has no subnet delegated to Microsoft.App/environments, which the Function App's VNet integration requires. Ask your platform team to delegate an empty subnet (az network vnet subnet update --delegations Microsoft.App/environments), then come back to this step.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#networking"
+              }
+            },
+            {
+              "name": "privateEndpointSubnet",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Private endpoint subnet",
+              "toolTip": "Holds AutoCert's five private endpoints (Function App, Key Vault, and storage blob, queue and table). Delegated subnets are not listed, so it is never the same subnet as the integration subnet.",
+              "visible": "[not(empty(steps('network').vnet))]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('network').subnetQuery.transformed.privateEndpoint]"
+              }
+            },
+            {
+              "name": "routeAll",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Route all outbound traffic through the virtual network",
+              "defaultValue": "Yes (recommended)",
+              "toolTip": "Yes sends all of AutoCert's outbound traffic through the integration subnet, so your hub firewall's rules apply to it. See the firewall allowlist for what it must allow.",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Yes (recommended)",
+                    "value": true
+                  },
+                  {
+                    "label": "No",
+                    "value": false
+                  }
+                ]
+              }
+            },
+            {
+              "name": "firewallInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Info",
+                "text": "Outbound, AutoCert needs your certificate authority, your DNS provider's API, Microsoft Graph, Azure Resource Manager and GitHub (deployment package and update checks). The allowlist lists every destination.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/firewall-allowlist.md"
+              }
+            }
+          ]
+        },
+        {
+          "name": "dns",
+          "label": "Private DNS",
+          "elements": [
+            {
+              "name": "mode",
+              "type": "Microsoft.Common.DropDown",
+              "label": "DNS registration for the private endpoints",
+              "defaultValue": "This deployment registers them in private DNS zones",
+              "toolTip": "Choose Azure Policy if a DeployIfNotExists policy in your landing zone already registers private endpoints in DNS.",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "This deployment registers them in private DNS zones",
+                    "value": "existing"
+                  },
+                  {
+                    "label": "An Azure Policy registers them",
+                    "value": "policy"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "resourceGroupQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[equals(steps('dns').mode, 'existing')]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "resourcecontainers | where type =~ \"microsoft.resources/subscriptions/resourcegroups\" | project name, subscriptionId | order by name asc",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "list": "data[*].{label: name, description: subscriptionId, value: {resourceGroup: name, subscriptionId: subscriptionId}}"
+                }
+              }
+            },
+            {
+              "name": "resourceGroup",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Resource group for the private DNS zones",
+              "toolTip": "Where the five privatelink zones live, or should be created — in a landing zone usually the platform team's connectivity subscription. Zones that are missing here are created and linked to your virtual network.",
+              "filter": true,
+              "visible": "[equals(steps('dns').mode, 'existing')]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('dns').resourceGroupQuery.transformed.list]"
+              }
+            },
+            {
+              "name": "zoneQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[and(equals(steps('dns').mode, 'existing'), not(empty(steps('dns').resourceGroup)), not(empty(steps('network').vnet)))]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "[concat('resources | where type =~ \"microsoft.network/privatednszones\" or type =~ \"microsoft.network/privatednszones/virtualnetworklinks\" | where subscriptionId =~ \"', steps('dns').resourceGroup.subscriptionId, '\" and resourceGroup =~ \"', steps('dns').resourceGroup.resourceGroup, '\" | extend zone = tolower(tostring(split(id, \"/\")[8])), isZone = type =~ \"microsoft.network/privatednszones\", isLink = type =~ \"microsoft.network/privatednszones/virtualnetworklinks\" and tolower(tostring(properties.virtualNetwork.id)) == tolower(\"', steps('network').vnet.id, '\") | summarize sitesZ = countif(isZone and zone == \"privatelink.azurewebsites.net\"), sitesL = countif(isLink and zone == \"privatelink.azurewebsites.net\"), vaultZ = countif(isZone and zone == \"privatelink.vaultcore.azure.net\"), vaultL = countif(isLink and zone == \"privatelink.vaultcore.azure.net\"), blobZ = countif(isZone and zone == \"privatelink.blob.core.windows.net\"), blobL = countif(isLink and zone == \"privatelink.blob.core.windows.net\"), queueZ = countif(isZone and zone == \"privatelink.queue.core.windows.net\"), queueL = countif(isLink and zone == \"privatelink.queue.core.windows.net\"), tableZ = countif(isZone and zone == \"privatelink.table.core.windows.net\"), tableL = countif(isLink and zone == \"privatelink.table.core.windows.net\") | project sitesExists = sitesZ > 0, sitesLinked = sitesL > 0, vaultExists = vaultZ > 0, vaultLinked = vaultL > 0, blobExists = blobZ > 0, blobLinked = blobL > 0, queueExists = queueZ > 0, queueLinked = queueL > 0, tableExists = tableZ > 0, tableLinked = tableL > 0, zonesToCreate = toint(sitesZ == 0) + toint(vaultZ == 0) + toint(blobZ == 0) + toint(queueZ == 0) + toint(tableZ == 0), linksToCreate = toint(sitesL == 0) + toint(vaultL == 0) + toint(blobL == 0) + toint(queueL == 0) + toint(tableL == 0)')]",
+                  "options": {
+                    "$top": 1
+                  }
+                },
+                "transforms": {
+                  "zoneStatus": "data[0].{sites: {exists: sitesExists, vnetLinked: sitesLinked}, vault: {exists: vaultExists, vnetLinked: vaultLinked}, blob: {exists: blobExists, vnetLinked: blobLinked}, queue: {exists: queueExists, vnetLinked: queueLinked}, table: {exists: tableExists, vnetLinked: tableLinked}}",
+                  "zonesToCreate": "data[0].zonesToCreate",
+                  "linksToCreate": "data[0].linksToCreate"
+                }
+              }
+            },
+            {
+              "name": "zoneSummary",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(equals(steps('dns').mode, 'existing'), not(empty(steps('dns').resourceGroup)), not(empty(steps('network').vnet)))]",
+              "options": {
+                "style": "Info",
+                "text": "[if(and(equals(steps('dns').zoneQuery.transformed.zonesToCreate, 0), equals(steps('dns').zoneQuery.transformed.linksToCreate, 0)), 'All five private DNS zones already exist in this resource group and are linked to your virtual network. They are used as they are.', concat('This deployment creates ', string(steps('dns').zoneQuery.transformed.zonesToCreate), ' of the five private DNS zones and links ', string(steps('dns').zoneQuery.transformed.linksToCreate), ' to your virtual network. That needs Private DNS Zone Contributor on the resource group and join permission (Network Contributor) on the virtual network. Zones and links that already exist are left untouched.'))]"
+              }
+            },
+            {
+              "name": "policyInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[equals(steps('dns').mode, 'policy')]",
+              "options": {
+                "style": "Info",
+                "text": "The private endpoints are created without DNS zone groups. Your Azure Policy assignment must register them, otherwise the Function App cannot reach its own storage and fails to start."
+              }
+            }
+          ]
+        },
+        {
+          "name": "monitoring",
+          "label": "Monitoring",
+          "elements": [
+            {
+              "name": "workspaceMode",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Log Analytics workspace",
+              "defaultValue": "Use an existing workspace",
+              "toolTip": "Where every diagnostic setting writes. In a landing zone this is normally the platform team's central workspace.",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Use an existing workspace",
+                    "value": "existing"
+                  },
+                  {
+                    "label": "Create a new workspace in AutoCert's resource group",
+                    "value": "new"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "workspaceQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[equals(steps('monitoring').workspaceMode, 'existing')]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "resources | where type =~ \"microsoft.operationalinsights/workspaces\" | project id, name, resourceGroup | order by name asc",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "list": "data[*].{label: name, description: resourceGroup, value: id}"
+                }
+              }
+            },
+            {
+              "name": "workspace",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Workspace",
+              "filter": true,
+              "visible": "[equals(steps('monitoring').workspaceMode, 'existing')]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('monitoring').workspaceQuery.transformed.list]"
+              }
+            },
+            {
+              "name": "retentionDays",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Diagnostics retention (days)",
+              "defaultValue": "365",
+              "toolTip": "The retention the workspace is expected to enforce. Retention itself is a workspace setting the platform team owns; this value is recorded in the deployment.",
+              "constraints": {
+                "required": true,
+                "regex": "^[1-9][0-9]{0,3}$",
+                "validationMessage": "A whole number of days, 1–9999."
+              }
+            },
+            {
+              "name": "alertsMode",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Alerts go to",
+              "defaultValue": "An existing action group",
+              "constraints": {
+                "required": true,
+                "allowedValues": [
+                  {
+                    "label": "An existing action group",
+                    "value": "actionGroup"
+                  },
+                  {
+                    "label": "E-mail addresses (creates a small action group)",
+                    "value": "email"
+                  },
+                  {
+                    "label": "Nobody — alert rules without a receiver",
+                    "value": "none"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "actionGroupQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[equals(steps('monitoring').alertsMode, 'actionGroup')]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "resources | where type =~ \"microsoft.insights/actiongroups\" | project id, name, resourceGroup | order by name asc",
+                  "options": {
+                    "$top": 1000
+                  }
+                },
+                "transforms": {
+                  "list": "data[*].{label: name, description: resourceGroup, value: id}"
+                }
+              }
+            },
+            {
+              "name": "actionGroup",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Action group",
+              "filter": true,
+              "visible": "[equals(steps('monitoring').alertsMode, 'actionGroup')]",
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('monitoring').actionGroupQuery.transformed.list]"
+              }
+            },
+            {
+              "name": "alertEmails",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Alert e-mail addresses",
+              "placeholder": "ops@fabrikam.com, pki@fabrikam.com",
+              "toolTip": "One or more addresses, separated by commas.",
+              "visible": "[equals(steps('monitoring').alertsMode, 'email')]",
+              "constraints": {
+                "required": true,
+                "regex": "^\\s*[^@\\s,]+@[^@\\s,]+\\.[^@\\s,]+(\\s*,\\s*[^@\\s,]+@[^@\\s,]+\\.[^@\\s,]+)*\\s*$",
+                "validationMessage": "One or more e-mail addresses, separated by commas."
+              }
+            }
+          ]
+        },
+        {
+          "name": "security",
+          "label": "Security",
+          "elements": [
+            {
+              "name": "authSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Sign-in (App Service Authentication)",
+              "elements": [
+                {
+                  "name": "authInfo",
+                  "type": "Microsoft.Common.TextBlock",
+                  "visible": true,
+                  "options": {
+                    "text": "Every request to the web UI and API must be signed in with Entra ID, and the user must hold one of AutoCert's app roles. Enter the Application (client) ID that Deployment/Pre-install.ps1 printed. The app registration must be in this subscription's tenant.",
+                    "link": {
+                      "label": "Run Pre-install.ps1 first",
+                      "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#1-run-pre-installps1-first"
+                    }
+                  }
+                },
+                {
+                  "name": "clientId",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Application (client) ID",
+                  "placeholder": "00000000-0000-0000-0000-000000000000",
+                  "toolTip": "The app registration Pre-install.ps1 created (default display name 'AutoCert API').",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$",
+                    "validationMessage": "A GUID, as Pre-install.ps1 printed it."
+                  }
+                },
+                {
+                  "name": "appLookup",
+                  "type": "Microsoft.Solutions.GraphApiControl",
+                  "condition": "[equals(length(steps('security').authSection.clientId), 36)]",
+                  "request": {
+                    "method": "GET",
+                    "path": "[concat('/v1.0/applications?$filter=appId%20eq%20''', steps('security').authSection.clientId, '''&$select=displayName,appRoles')]",
+                    "transforms": {
+                      "found": "length(value) > `0`",
+                      "hasRoles": "length(value[].appRoles[] | [?value=='AutoCert.Admin']) > `0`"
+                    }
+                  }
+                },
+                {
+                  "name": "appNotFound",
+                  "type": "Microsoft.Common.InfoBox",
+                  "visible": "[and(equals(length(steps('security').authSection.clientId), 36), not(equals(steps('security').authSection.appLookup.transformed.hasRoles, true)))]",
+                  "options": {
+                    "style": "Warning",
+                    "text": "No app registration with AutoCert's app roles was found for this client ID in your directory. Check that Pre-install.ps1 has run and that you copied the Application (client) ID, not the object ID. (If your account cannot read app registrations, this check cannot see it — then make sure yourself.)",
+                    "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#1-run-pre-installps1-first"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "identitySection",
+              "type": "Microsoft.Common.Section",
+              "label": "Managed identity",
+              "elements": [
+                {
+                  "name": "identityMode",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "User-assigned managed identity",
+                  "defaultValue": "Create one for AutoCert (recommended)",
+                  "toolTip": "Enterprise mode runs AutoCert on a user-assigned identity. Choose an existing one only if your organisation provisions identities centrally.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Create one for AutoCert (recommended)",
+                        "value": "new"
+                      },
+                      {
+                        "label": "Use an existing identity",
+                        "value": "existing"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "identityQuery",
+                  "type": "Microsoft.Solutions.ArmApiControl",
+                  "condition": "[equals(steps('security').identitySection.identityMode, 'existing')]",
+                  "request": {
+                    "method": "POST",
+                    "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                    "body": {
+                      "query": "resources | where type =~ \"microsoft.managedidentity/userassignedidentities\" | project id, name, resourceGroup | order by name asc",
+                      "options": {
+                        "$top": 1000
+                      }
+                    },
+                    "transforms": {
+                      "list": "data[*].{label: name, description: resourceGroup, value: id}"
+                    }
+                  }
+                },
+                {
+                  "name": "identity",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Identity",
+                  "filter": true,
+                  "visible": "[equals(steps('security').identitySection.identityMode, 'existing')]",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": "[steps('security').identitySection.identityQuery.transformed.list]"
+                  }
+                }
+              ]
+            },
+            {
+              "name": "dataSection",
+              "type": "Microsoft.Common.Section",
+              "label": "Data protection",
+              "elements": [
+                {
+                  "name": "storageSku",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Storage redundancy",
+                  "defaultValue": "Zone-redundant (Standard_ZRS)",
+                  "toolTip": "Redundancy cannot be changed in place between locally- and zone-redundant later. Zone-redundant storage is not offered in every region.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Zone-redundant (Standard_ZRS)",
+                        "value": "Standard_ZRS"
+                      },
+                      {
+                        "label": "Geo-zone-redundant (Standard_GZRS)",
+                        "value": "Standard_GZRS"
+                      },
+                      {
+                        "label": "Geo-redundant (Standard_GRS)",
+                        "value": "Standard_GRS"
+                      },
+                      {
+                        "label": "Locally redundant (Standard_LRS)",
+                        "value": "Standard_LRS"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "keyVaultSku",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault SKU",
+                  "defaultValue": "Premium (HSM-backed keys available)",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "Premium (HSM-backed keys available)",
+                        "value": "premium"
+                      },
+                      {
+                        "label": "Standard",
+                        "value": "standard"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "softDeleteDays",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Key Vault soft-delete retention (days)",
+                  "defaultValue": "90",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^([7-9]|[1-8][0-9]|90)$",
+                    "validationMessage": "7–90 days."
+                  }
+                },
+                {
+                  "name": "purgeProtection",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Key Vault purge protection",
+                  "defaultValue": "On (recommended)",
+                  "toolTip": "Purge protection cannot be turned off again. A deleted vault and its secrets then cannot be removed for good, or the vault name reused, until the soft-delete retention has passed.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      {
+                        "label": "On (recommended)",
+                        "value": true
+                      },
+                      {
+                        "label": "Off",
+                        "value": false
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "acceptPurgeProtection",
+                  "type": "Microsoft.Common.CheckBox",
+                  "label": "I understand that purge protection is irreversible for this Key Vault.",
+                  "visible": "[equals(steps('security').dataSection.purgeProtection, true)]",
+                  "constraints": {
+                    "required": true,
+                    "validationMessage": "Confirm, or turn purge protection off."
+                  }
+                }
+              ]
+            },
+            {
+              "name": "afterDeployment",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Warning",
+                "text": "After the deployment: re-run Pre-install.ps1 with -FunctionAppHostname so sign-in can redirect back, assign app roles to the people who should use AutoCert, grant Microsoft Graph admin consent to AutoCert's managed identity, and add it as owner on the Entra applications it rotates. The web UI is only reachable from inside your network.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#3-after-the-deployment"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "kind": "Subscription",
+      "location": "[steps('basics').resourceScope.location.name]",
+      "subscriptionId": "[steps('basics').resourceScope.subscription.id]",
+      "parameters": {
+        "location": "[steps('basics').resourceScope.location.name]",
+        "namingOverrides": {
+          "customerPrefix": "[steps('basics').namingSection.customerPrefix]",
+          "regionCode": "[if(equals(steps('basics').namingSection.regionCode, 'custom'), steps('basics').namingSection.regionCodeCustom, 'auto')]",
+          "instance": "[steps('basics').namingSection.instance]",
+          "environment": "[if(equals(steps('basics').namingSection.environment, 'custom'), steps('basics').namingSection.environmentCustom, steps('basics').namingSection.environment)]"
+        },
+        "appPackageUri": "https://github.com/malmesater/Azure-Certificate-Automation/releases/latest/download/autocert.zip",
+        "channel": "stable",
+        "enterprise": {
+          "enabled": true,
+          "network": {
+            "vnet": {
+              "subscriptionId": "[steps('network').vnet.subscriptionId]",
+              "resourceGroup": "[steps('network').vnet.resourceGroup]",
+              "name": "[steps('network').vnet.name]"
+            },
+            "integrationSubnetName": "[steps('network').integrationSubnet]",
+            "privateEndpointSubnetName": "[steps('network').privateEndpointSubnet]",
+            "routeAllTrafficThroughVnet": "[steps('network').routeAll]"
+          },
+          "privateDnsZones": {
+            "mode": "[steps('dns').mode]",
+            "subscriptionId": "[if(equals(steps('dns').mode, 'existing'), steps('dns').resourceGroup.subscriptionId, '')]",
+            "resourceGroup": "[if(equals(steps('dns').mode, 'existing'), steps('dns').resourceGroup.resourceGroup, '')]",
+            "sites": "privatelink.azurewebsites.net",
+            "vault": "privatelink.vaultcore.azure.net",
+            "blob": "privatelink.blob.core.windows.net",
+            "queue": "privatelink.queue.core.windows.net",
+            "table": "privatelink.table.core.windows.net",
+            "zoneStatus": "[if(equals(steps('dns').mode, 'existing'), steps('dns').zoneQuery.transformed.zoneStatus, parse('{\"sites\":{\"exists\":true,\"vnetLinked\":true},\"vault\":{\"exists\":true,\"vnetLinked\":true},\"blob\":{\"exists\":true,\"vnetLinked\":true},\"queue\":{\"exists\":true,\"vnetLinked\":true},\"table\":{\"exists\":true,\"vnetLinked\":true}}'))]"
+          },
+          "monitoring": {
+            "logAnalyticsWorkspaceResourceId": "[if(equals(steps('monitoring').workspaceMode, 'existing'), steps('monitoring').workspace, '')]",
+            "resourceGroup": "",
+            "subscriptionId": "",
+            "createResourceGroup": false,
+            "diagnosticsRetentionDays": "[int(steps('monitoring').retentionDays)]",
+            "actionGroupResourceId": "[if(equals(steps('monitoring').alertsMode, 'actionGroup'), steps('monitoring').actionGroup, '')]",
+            "alertEmails": "[if(equals(steps('monitoring').alertsMode, 'email'), split(replace(steps('monitoring').alertEmails, ' ', ''), ','), parse('[]'))]"
+          },
+          "identity": {
+            "userAssignedIdentityResourceId": "[if(equals(steps('security').identitySection.identityMode, 'existing'), steps('security').identitySection.identity, '')]"
+          },
+          "authentication": {
+            "tenantId": "",
+            "clientId": "[steps('security').authSection.clientId]",
+            "allowedAudiences": [],
+            "requireAppRoles": true
+          },
+          "dataProtection": {
+            "storageSku": "[steps('security').dataSection.storageSku]",
+            "keyVaultSku": "[steps('security').dataSection.keyVaultSku]",
+            "enablePurgeProtection": "[steps('security').dataSection.purgeProtection]",
+            "softDeleteRetentionInDays": "[int(steps('security').dataSection.softDeleteDays)]"
+          }
+        }
+      }
+    }
+  }
+}

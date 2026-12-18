@@ -82,6 +82,13 @@ public class PowerDnsProvider(PowerDnsOptions options) : IDnsProvider
 
             var baseAddress = endpoint.AbsoluteUri.EndsWith('/') ? endpoint : new Uri(endpoint.AbsoluteUri + "/");
 
+            // The PowerDNS HTTP API lives under /api/v1. Accept the bare server URL too (what the docs
+            // and most operators enter), which would otherwise 404 on every call.
+            if (baseAddress.AbsolutePath == "/")
+            {
+                baseAddress = new Uri(baseAddress, "api/v1/");
+            }
+
             _httpClient = new HttpClient
             {
                 BaseAddress = baseAddress

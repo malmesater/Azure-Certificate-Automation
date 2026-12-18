@@ -32,7 +32,7 @@ Everything below is a genuine outbound call to a destination outside the VNet.
 
 | Destination | Purpose | Notes |
 | --- | --- | --- |
-| Your configured ACME endpoint | Certificate issuance/renewal (RFC 8555) | Whatever `AutoCert__Endpoint` points at — Let's Encrypt (`acme-v02.api.letsencrypt.org`) by default, or another ACME v2 CA (GlobalSign Atlas, Google Trust Services, SSL.com, ZeroSSL, DigiCert — see the Settings page's CA presets) |
+| Your configured ACME endpoint | Certificate issuance/renewal (RFC 8555) | Whatever `AutoCert__Endpoint` points at — Let's Encrypt (`acme-v02.api.letsencrypt.org`) by default, or another ACME v2 CA (GlobalSign Atlas, Google Trust Services, SSL.com, ZeroSSL, DigiCert, Telia CA-Service — see the Settings page's CA presets) |
 | The ACME CA's OCSP/CRL responders | Revocation checking during the TLS handshake to the ACME endpoint itself | Varies by CA; usually covered once the ACME endpoint's own domain is allowed, since these typically share a parent domain |
 
 If an Azure Firewall FQDN tag doesn't exist for your CA (there is no built-in one for Let's
@@ -107,6 +107,7 @@ own destination:
 | Destination | Purpose |
 | --- | --- |
 | `api.github.com` (`release.source` `github`) | `Services/UpdateCheckService.cs` checks the latest GitHub Release once a day |
+| `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` (`release.source` `github`) | Downloading the release package — by the **Deploy to Azure (Enterprise)** button and by `Update.ps1`. GitHub redirects release downloads from `github.com` to one of the other two hosts |
 | The release storage account from `Deployment/settings/release.settings.json` (`<account>.blob.core.windows.net`, `release.source` `storage`) | The same check against your own release storage |
 
 The release storage account is a *different* storage account than the bot's own (which is reachable via private
@@ -125,6 +126,7 @@ private endpoint in a network you're peered with, this rule isn't needed either.
 | Your DNS provider's API (if non-Azure) | 443 | DNS-01 record management |
 | Your webhook / service desk / SMTP endpoints (if configured) | 443 (or 587 for SMTP) | Notifications |
 | `api.github.com`, or your release storage account | 443 | Update checks |
+| `github.com`, `release-assets.githubusercontent.com`, `objects.githubusercontent.com` (GitHub releases only) | 443 | Deploying and updating from GitHub Releases |
 
 ## See also
 

@@ -110,6 +110,30 @@ run when it would delete or roll back a web UI setting; `-SkipAppSettingsCheck` 
 See [Deployment & releases](../features/deployment-releases/README.md) for release sources,
 channels and the checks made before every deployment.
 
+### Updating from the Azure portal
+
+When a newer release is published on GitHub, the web UI's footer shows "Version X is available"
+to everyone who signs in, with a link to the release notes. An installation made with a
+**Deploy to Azure** button (standard or Enterprise) is updated with this button:
+
+[![Update from GitHub](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2Fupdate%2Fportal-update.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2FuiFormDefinition.update.json)
+
+Choose the subscription and resource group AutoCert is installed in, then its Function App. Leave
+**Version** empty for the latest release, or enter one (for example `1.4.0`) to install or roll back
+to that release. Like `Update.ps1`, it only replaces the code
+([`update/portal-update.bicep`](../../infrastructure/update/portal-update.bicep)), so settings
+made in the web UI are kept.
+
+**Do not update by running an installation button again.** A Deploy to Azure installation
+redeclares the Function App's app settings, so everything configured in the web UI since — ACME
+accounts, DNS providers, notifications — would be lost.
+
+An update only replaces the code. When a release also changes the infrastructure (its CHANGELOG
+entry says so), use `Upgrade.ps1` and `Deploy.ps1` as in the table above.
+
+For an Enterprise installation the package comes from GitHub, so your firewall must allow the
+download hosts in the [firewall allowlist](../setup/enterprise/firewall-allowlist.md#release-checks).
+
 ---
 
 ## Building from source
@@ -172,7 +196,15 @@ The **Deploy to Azure** button in the [README](../../../README.md#quick-start) d
 `Deployment/infrastructure/portal.json` from the portal — a thin wrapper around `main.json` with
 only the parameters the portal can handle — with a form
 (`Deployment/infrastructure/uiFormDefinition.json`) that asks for the region and the naming prefix,
-region code and environment (`namingOverrides`), and deploys the latest GitHub Release.
+region code (automatic from the region, or your own), instance (01–10) and environment (p, t, d or
+your own), passed as `namingOverrides`, and deploys the latest GitHub Release. See
+[Naming](../reference/naming.md) for how these build the resource names.
+
+The **Deploy to Azure (Enterprise)** button uses the same `portal.json` with its own form
+(`Deployment/infrastructure/uiFormDefinition.enterprise.json`), which also asks for the virtual
+network, subnets, private DNS zones, monitoring, the app registration from `Pre-install.ps1` and the
+data-protection choices, and passes them as the `enterprise` parameter. See
+[Deploy to Azure from GitHub](../setup/enterprise/README.md#deploy-to-azure-from-github).
 
 The scripts are a convenience around plain ARM deployments. To deploy the infrastructure yourself:
 

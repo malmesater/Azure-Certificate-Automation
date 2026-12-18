@@ -256,7 +256,7 @@ This is the easiest method and handles secret encryption automatically.
 
 4. Fill in provider-specific fields:
    - **Azure DNS:** Subscription ID (usually auto-filled)
-   - **Cloudflare:** API Token or Zone ID
+   - **Cloudflare:** API Token
    - **Route 53:** AWS Access Key ID and Secret
    - **GoDaddy:** API Key and Secret
    - See your provider's section below
@@ -306,7 +306,9 @@ This is the easiest method and handles secret encryption automatically.
 3. **Secret Access Key:** Your AWS IAM user secret
 4. Click **Save**
 
-**IAM policy needed:** Your AWS IAM user needs permissions for `route53:ChangeResourceRecordSets` on your zones.
+**IAM policy needed:** Your AWS IAM user needs `route53:ListHostedZones`, plus
+`route53:ListResourceRecordSets` and `route53:ChangeResourceRecordSets` on your zones. See the
+[policy in the DNS Providers Reference](../setup/dns-zones/dns-providers.md#route-53-aws).
 
 ### GoDaddy
 

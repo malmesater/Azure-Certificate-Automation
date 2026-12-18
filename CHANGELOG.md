@@ -5,7 +5,94 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.4.0**.
+- Current version: **1.4.1**.
+
+---
+
+## [1.4.1] - 2026-12-18
+
+### Added
+
+- **Telia CA-Service presets in Settings → ACME Client.** "Directory endpoint" offers Telia
+  CA-Service production (`https://acme.trust.telia.com/directory`) and its staging environment
+  (`https://pp-acme.trust.telia.com/directory`), so neither has to be entered as a custom endpoint.
+  A deployment that already points at one of these URLs now shows it under its name instead of as
+  "Custom endpoint…"; nothing else changes. Telia issues one ACME account per certificate product
+  (RSA DV, RSA OV, EC DV): add one entry per product under ACME accounts, as before.
+- **"Deploy to Azure" form: instance, automatic region code and your own environment.**
+  - **Instance:** choose 01–10, to run several AutoCert instances side by side in one
+    subscription and environment.
+  - **Region code:** a list instead of a text box. "Automatic" (the default) takes the standard
+    code for the region selected above (`sc` for Sweden Central, `we` for West Europe, … from
+    `Deployment/infrastructure/regionCodes.json`); "Custom…" lets you type your own.
+  - **Environment:** besides p, t and d, "Custom…" takes your own token of 1–4 lowercase letters
+    and digits, e.g. `prod` or `qa`.
+  - The same works with `Deploy.ps1`: `naming.regionCode` may be `auto` (the new template default),
+    and `naming.environment` may be up to four characters.
+- **"Deploy to Azure (Enterprise)" button.** Deploys Enterprise mode from the Azure portal, from
+  the latest GitHub Release, with its own form
+  (`Deployment/infrastructure/uiFormDefinition.enterprise.json`) on the same `portal.json`.
+  - **Network:** lists the virtual networks in the chosen region across your subscriptions. The
+    integration subnet list only offers subnets delegated to `Microsoft.App/environments`; the
+    private endpoint list only offers subnets without a delegation.
+  - **Private DNS:** checks which of the five `privatelink` zones exist in the chosen resource group
+    and are linked to the virtual network, and creates and links the missing ones, as
+    `Deploy.ps1 -Enterprise` does. Azure Policy registration is also offered.
+  - **Monitoring, identity, data protection:** existing or new Log Analytics workspace, action
+    group or alert e-mails, own or existing user-assigned identity, storage and Key Vault SKUs, and
+    soft-delete retention. Purge protection must be confirmed, like `-AcceptPurgeProtection`.
+  - **Sign-in:** asks for the client ID that `Pre-install.ps1` printed and warns when it can't find
+    AutoCert's app roles on that app registration. Run `Pre-install.ps1` before the deployment.
+  - The deployment and later updates fetch AutoCert from GitHub, so AutoCert must be able to reach
+    GitHub. The firewall allowlist now lists the download hosts. Where that isn't allowed, deploy
+    with `Deploy.ps1 -Enterprise` from your own release storage account instead.
+  - The setup and the steps after the deployment are documented in
+    `Deployment/docs/setup/enterprise/README.md` under "Deploy to Azure from GitHub". The standard
+    button is unchanged.
+- **"Update from GitHub" button.** Updates an installation made with a Deploy to Azure button
+  (standard or Enterprise) from the portal. You choose the Function App, and optionally a version
+  to install or roll back to.
+  - Like `Update.ps1`, it only replaces the code (`Deployment/infrastructure/update/portal-update.bicep`),
+    so settings made in the web UI are kept. Running an installation button again would reset
+    them, and the docs now say so.
+  - See "Updating from the Azure portal" in `Deployment/docs/getting-started/deployment-setup.md`.
+- **"How to update" link in the web UI.** When a newer release is available, the footer now links
+  to the update instructions next to "Version X is available".
+
+### Fixed
+
+- **A second instance shared the first instance's resource group and storage account.** Resource
+  group and storage account names left the instance number out, so `naming.instance: "02"` (which
+  the naming docs suggested for a side-by-side deployment) landed in instance 01's resource group
+  and reused its storage account, target registry included. Instances other than 01 now carry the
+  instance number in both names (`contoso-rg-aca-02-p`, `contosostaca02p…`). Instance 01 keeps its
+  names, so existing deployments are unaffected. `Upgrade.ps1` reads the new resource group names
+  correctly.
+
+- **IONOS: creating the DNS-01 TXT record.** The record was posted as a single JSON object, but
+  IONOS's `POST /v1/zones/{zoneId}/records` takes an array of records, so validation could not
+  get past creating the record. The bot now sends an array, like the United Domains provider,
+  which uses the same API.
+- **PowerDNS: an endpoint without `/api/v1`.** The PowerDNS API lives under `/api/v1`, but the
+  bot used the endpoint exactly as entered, so the URL the docs suggested
+  (`https://powerdns.example.com:8081`) returned 404 on every call. A bare server URL now gets
+  `/api/v1` added; a URL that already has a path is used as is.
+- **DNS provider setup docs and field help, checked against each provider's current API.**
+  - Route 53: the documented IAM policy allowed only `route53:ChangeResourceRecordSets`, while the
+    bot also needs `route53:ListHostedZones` and `route53:ListResourceRecordSets`. With the old
+    policy, listing zones failed with `AccessDenied`.
+  - Cloudflare: the docs offered a Global API Key as an alternative. It never worked: the bot
+    sends `Authorization: Bearer`, which Cloudflare accepts only for API tokens.
+  - Gandi: the docs said to create an API key. Gandi deprecated those in March 2025, and the bot
+    authenticates with `Bearer`, which needs a personal access token (PAT). The field is now
+    labelled "Personal access token".
+  - GoDaddy: a Production key (not OTE) is needed, and GoDaddy grants DNS API access only to
+    eligible accounts; an ineligible account gets `403 ACCESS_DENIED` on every call.
+  - TransIP: the docs described an API token. The bot signs with a private key kept in its Key
+    Vault, so the steps now cover generating the key pair and importing the private key.
+  - IONOS and United Domains: one API key in the form `prefix.secret`, not a separate key and
+    secret. Akamai Edge DNS: the four EdgeGrid values to fill in. Regfish: "API key", as in the
+    web UI.
 
 ---
 

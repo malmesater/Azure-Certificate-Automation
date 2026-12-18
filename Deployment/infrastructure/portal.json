@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "11363950114220567862"
+      "templateHash": "10341565303666687491"
     }
   },
   "parameters": {
@@ -19,7 +19,7 @@
       "type": "object",
       "defaultValue": {},
       "metadata": {
-        "description": "Overrides for the naming settings — customerPrefix, regionCode, environment. See main.bicep."
+        "description": "Overrides for the naming settings — customerPrefix, regionCode ('auto' derives it from location), instance, environment. See main.bicep."
       }
     },
     "appPackageUri": {
@@ -46,7 +46,149 @@
       "metadata": {
         "description": "Tags applied to the resource groups."
       }
+    },
+    "enterprise": {
+      "type": "object",
+      "defaultValue": {},
+      "metadata": {
+        "description": "Enterprise mode settings, in the shape of enterprise.settings.json's enterprise object — sent by uiFormDefinition.enterprise.json with enabled true. Empty (the default, and what the standard form sends) deploys the standard topology. authentication.tenantId left empty means this subscription's tenant. See docs/setup/enterprise/README.md."
+      }
     }
+  },
+  "variables": {
+    "$fxv#0": {
+      "_comment": "Enterprise deployment mode (Phase 20). Everything in the 'enterprise' object below is IGNORED unless you deploy with 'Deployment/Deploy.ps1 -Enterprise', which sets enterprise.enabled to true for that deployment only — the default value stays false, so a plain 'az deployment sub create' against Deployment/infrastructure/main.bicep always produces the standard, unchanged deployment. When -Enterprise IS passed, every field marked MANDATORY below must be filled in; Deploy.ps1 validates them all up front and lists every missing one at once before it calls Azure. NEVER put a secret in this file (same rule as entraid.settings.json). Enterprise mode aligns the deployment with the Azure Well-Architected Framework (https://azure.microsoft.com/en-us/solutions/well-architected) and Enterprise Scale landing zones (https://github.com/Azure/Enterprise-Scale/wiki/What-is-Enterprise-Scale). See docs/enterprise/README.md.",
+      "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets that must already exist inside it — it never creates, updates or deletes anything on the VNet itself, so no Network Contributor grant on the VNet is needed. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
+      "_privateDnsZones_comment": "MANDATORY in Enterprise mode when mode is 'existing' (resourceGroup + the five zone names must be filled in). In an Enterprise Scale landing zone the Private DNS zones normally live centrally in the connectivity subscription, owned by the platform team — but a landing zone is not always fully built out yet. So mode 'existing' now means 'these are the zones this deployment uses', not 'these must already exist': Deployment/Deploy.ps1 -Enterprise checks each of the five zones during preflight, and for any that do not already exist in 'resourceGroup' it creates the zone AND links it to the VNet (network.vnet above) as part of the same deployment — zones/links that already exist are left untouched and simply referenced, exactly as before. Creating a zone needs Private DNS Zone Contributor (or Contributor) on 'resourceGroup'; creating the VNet link additionally needs join permission on the VNet itself (Network Contributor, or a custom role granting Microsoft.Network/virtualNetworks/join/action) — ask the platform team for that scope if this deployment's identity does not already have it. mode 'policy' means an Azure Policy DeployIfNotExists assignment owns the DNS registration instead — this deployment then creates the private endpoints WITHOUT any zone group and leaves the records (and zone/link creation) to the policy; in that case only 'mode' matters and the rest of this section is ignored. The five zone names are pre-filled with Azure's standard public-cloud values and normally need no change; override them only for a sovereign cloud (e.g. privatelink.vaultcore.azure.cn). Set 'subscriptionId' only if the zones live (or should be created) in a different subscription than the bot deployment. Unlike network.vnet's subnets, 'resourceGroup' has no auto-default to the bot's own resource group — this section is meant to point at a specific, deliberately-chosen central location, so name it explicitly.",
+      "_monitoring_comment": "'logAnalyticsWorkspaceResourceId' is OPTIONAL: the full ARM resource ID of a platform-owned Log Analytics workspace every diagnostic setting should write to. Leave it empty (the default) and this deployment creates its own new workspace instead — 'resourceGroup'/'subscriptionId' below control where that new workspace lands (both empty, the default, means the bot's own resource group and subscription; fill them in to place it centrally instead, e.g. a hub/connectivity subscription), and 'createResourceGroup' (default true) controls whether this deployment is allowed to create that resource group if it doesn't exist yet — set it false if the platform team vends the resource group instead. Fill in 'logAnalyticsWorkspaceResourceId' instead when you already have a shared/hub workspace to attach to; Deployment/Deploy.ps1 -Enterprise then references it exactly as before (createNew forced false) and 'resourceGroup'/'subscriptionId'/'createResourceGroup' are ignored. 'diagnosticsRetentionDays' documents the retention the workspace is expected to enforce (retention is a workspace-level setting the platform team owns; this value is used for the deployment's own resource-level settings and reported in the deployment summary). For alerts, supply EITHER 'actionGroupResourceId' (an existing action group, the normal enterprise case) OR one or more 'alertEmails' (the deployment then creates a minimal action group of its own — already auto-create by default, no change needed here). Both empty means alert rules are still deployed but have no receiver — Deploy.ps1 warns about this rather than failing, since the Phase 19 notification channels (webhook/service desk/e-mail) may already cover it.",
+      "_identity_comment": "Optional. Enterprise mode runs the Function App on a USER-assigned managed identity rather than the system-assigned one the standard deployment uses, for two reasons. First, ordering: with shared keys disabled the app authenticates to its own storage with an identity, and that is configured in the same resource body that creates the app — a system-assigned principal does not exist yet at that point, so its role assignments can only be made afterwards, leaving a window where the Functions host starts and cannot read its deployment container. Second, lifecycle: a system-assigned principal ID dies with the app, and this bot's identity carries an unusual amount of state — role assignments across DNS zones, App Services, Front Door profiles, Application Gateways, Arc machines, VMs, Key Vault and release storage (often in other resource groups and subscriptions), admin-consented Graph permissions, and Owner membership on every Entra object it rotates. Leave 'userAssignedIdentityResourceId' empty (the default, recommended) to have the deployment create and manage the identity itself; set it to the full ARM resource ID of an existing user-assigned managed identity when your organisation provisions identities centrally. MIGRATION NOTE: switching an EXISTING deployment to Enterprise mode changes the principal the bot runs as. The deployment creates the new role assignments automatically, but the old system-assigned ones are left behind (they are not deleted — clean them up yourself), and two things it cannot do for you: Microsoft Graph admin consent must be granted again on the new identity, and the bot must be added as Owner again on every Entra object it rotates. See docs/ACCESS.md.",
+      "_authentication_comment": "MANDATORY in Enterprise mode. Without this the bot's entire HTTP API is anonymous — every endpoint under Functions/Http is AuthorizationLevel.Anonymous, so anyone who can reach the app can issue, revoke and redistribute certificates and rotate Entra credentials. Enterprise mode fixes that with App Service Authentication ('Easy Auth') in front of the app plus the bot's own app-role checks (Services/AppRoleService.cs). Create an Entra ID app registration for the web UI (Deployment/Pre-install.ps1 does this, including the five active app roles — AutoCert.Reader, .CertificateContributor, .DistributionContributor, .Admin, .EntraIDContributor (see Deployment/docs/setup/enterprise/app-roles.json; a sixth, .RevokeCertificate, is retired/disabled) — the SAME script and app registration shape the standard deployment path uses too, see default.settings.json's own authentication section), then put its Directory (tenant) ID in 'tenantId' and its Application (client) ID in 'clientId'. This is a DIFFERENT app registration from entraid.settings.json's reader/sub-tenant apps, which are about Microsoft Graph access, not about who may operate the bot. 'allowedAudiences' is optional and normally left empty (the client ID and its api://<clientId> form are accepted automatically); add entries only when a separate API audience is in play. 'requireAppRoles' should stay true — setting it false lets ANY authenticated user in the tenant operate the bot, which is authentication without authorization.",
+      "_dataProtection_comment": "Resilience and recovery defaults for Enterprise mode, aligned with the Well-Architected Framework's Reliability and Security pillars. 'storageSku' defaults to zone-redundant Standard_ZRS instead of the standard deployment's Standard_LRS. MIGRATION NOTE: Azure does not allow changing storage redundancy in place between locally- and zone-redundant, so an EXISTING deployment moving to Enterprise mode must either set this back to the SKU its storage account already has (Standard_LRS for anything deployed before Enterprise mode existed), or migrate the account separately first. Deploy.ps1 checks this up front and tells you which it is, rather than letting the deployment fail preflight with an unexplained 'Values for request parameters are invalid: sku'. Zone redundancy is only free of charge on a NEW deployment. 'keyVaultSku' defaults to 'premium' (HSM-backed keys available); use 'standard' if you do not need HSM protection. 'enablePurgeProtection' is IRREVERSIBLE once a vault has it — a purge-protected vault (and its deleted secrets) cannot be permanently removed until the soft-delete retention window expires, which is exactly the point, but it also means you cannot recreate the vault under the same name during that window. Because of that, Deploy.ps1 refuses to run with purge protection enabled unless you also pass -AcceptPurgeProtection (a switch rather than an interactive prompt, so the deployment stays scriptable); set this field to false if you do not want it. These settings apply ONLY to a Key Vault this deployment creates; a bring-your-own vault referenced through default.settings.json is never modified.",
+      "enterprise": {
+        "enabled": false,
+        "network": {
+          "vnet": {
+            "subscriptionId": "",
+            "resourceGroup": "",
+            "name": ""
+          },
+          "integrationSubnetName": "snet-app",
+          "privateEndpointSubnetName": "",
+          "routeAllTrafficThroughVnet": true
+        },
+        "privateDnsZones": {
+          "mode": "existing",
+          "subscriptionId": "",
+          "resourceGroup": "",
+          "sites": "privatelink.azurewebsites.net",
+          "vault": "privatelink.vaultcore.azure.net",
+          "blob": "privatelink.blob.core.windows.net",
+          "queue": "privatelink.queue.core.windows.net",
+          "table": "privatelink.table.core.windows.net"
+        },
+        "monitoring": {
+          "logAnalyticsWorkspaceResourceId": "",
+          "resourceGroup": "",
+          "subscriptionId": "",
+          "createResourceGroup": false,
+          "diagnosticsRetentionDays": 365,
+          "actionGroupResourceId": "",
+          "alertEmails": []
+        },
+        "identity": {
+          "userAssignedIdentityResourceId": ""
+        },
+        "authentication": {
+          "tenantId": "",
+          "clientId": "",
+          "allowedAudiences": [],
+          "requireAppRoles": true
+        },
+        "dataProtection": {
+          "storageSku": "Standard_ZRS",
+          "keyVaultSku": "premium",
+          "enablePurgeProtection": true,
+          "softDeleteRetentionInDays": 90
+        }
+      }
+    },
+    "$fxv#1": {
+      "_comment": "Deployment-time resource references for the Certificate Automation Bot itself: which subscription to target, which Function App Deployment/Update.ps1 pushes onto, the Key Vault to use, DNS zones the bot may manage, and the optional entraReaderApp/entraSubTenant Entra ID app registrations (Microsoft Graph access, not who may operate the bot — see entraReaderApp/entraSubTenant below and Deployment/settings/resources/entraid.settings.json for the separate list of applications the bot should be added as Owner of). naming.settings.json (Deployment/settings/naming.settings.json) controls how NEW resource names are built; this file controls references to resources that already exist and deployment defaults for the bot's own core deployment. Deployment/infrastructure/main.bicep, Deployment/infrastructure/bot/azuredeploy.bicep, Deployment/infrastructure/update/azuredeploy.bicep, Deployment/Deploy.ps1, Development/Release.ps1, and Deployment/Update.ps1 all read from this and the other Deployment/settings/*.json files.",
+      "subscriptionId": "",
+      "_subscriptionId_comment": "Optional. Leave empty to use whatever subscription is currently active in the Azure CLI (az account show). Set explicitly to pin Deploy.ps1/Release.ps1/Update.ps1 to a specific subscription regardless of the caller's az login context.",
+      "bot": {
+        "_comment": "The already-deployed Function App that Deployment/Update.ps1 pushes new releases onto (app-settings-safe — see Deployment/infrastructure/update/azuredeploy.bicep). Not used by Deployment/Deploy.ps1 or Deployment/infrastructure/main.bicep, which derive names fresh from naming.settings.json on every full infrastructure deploy. Fill these in once, after your first Deployment/Deploy.ps1 run, so Deployment/Update.ps1 doesn't need -ResourceGroup/-FunctionAppName every time.",
+        "resourceGroup": "",
+        "functionAppName": ""
+      },
+      "keyVault": {
+        "resourceGroup": "",
+        "name": "",
+        "subscriptionId": ""
+      },
+      "_keyVault_comment": "The Key Vault that stores certificates and backs the Event Grid version-change bridge. Leave \"name\" empty (the default) — this is the normal case and needs no configuration — and this deployment creates a NEW vault named per naming.settings.json, alongside the bot's own resources; redeploying is safe even if that vault already exists, since ARM just updates it in place, so there is nothing to detect or toggle by hand. Only fill in \"name\" (+ \"resourceGroup\", and \"subscriptionId\" if it lives in a different subscription) when you need to reference an EXISTING vault this deployment must NOT create or modify instead — e.g. one shared across multiple bots, or owned by another team; Deployment/infrastructure/main.bicep then skips creating a vault entirely and just grants the bot access to this one (see keyVaultSettingsType in Deployment/infrastructure/main.bicep). Where a NEW vault actually lands (which resource group/subscription) is governed separately by the advanced \"placement\" section at the bottom of this file — leave that alone too unless you need it.",
+      "monitoring": {
+        "createNew": true,
+        "existingWorkspaceResourceId": ""
+      },
+      "_monitoring_comment": "App Insights always deploys; this section only governs the Log Analytics workspace it's workspace-based against. Leave createNew true (the default) to have this deployment create a new workspace alongside the bot's own resources — where it lands is governed separately by the advanced \"placement\" section at the bottom of this file (leave that alone too unless you need it). Set createNew to false and fill in existingWorkspaceResourceId (full ARM resource ID) to attach to a shared/hub workspace instead, without adopting full Enterprise mode — useful if you just want centralised Log Analytics. Ignored entirely in Enterprise mode (Deployment/Deploy.ps1 -Enterprise): enterprise.settings.json's monitoring.logAnalyticsWorkspaceResourceId is mandatory there and Deploy.ps1 overrides this whole section with it (createNew forced false), since centralised logging is an Enterprise Scale requirement rather than an option.",
+      "dnsZones": [],
+      "_dnsZones_comment": "Azure DNS zones this bot may manage (AzureDns provider only) — reference an EXISTING zone by resourceGroup + name, not a full resource ID. Each one is granted 'DNS Zone Contributor' scoped to exactly that zone (see Deployment/infrastructure/bot/modules/dnszone_rbac.bicep) — nothing broader. Deployment/infrastructure/main.bicep and Deployment/infrastructure/bot/azuredeploy.bicep both build their dnsZoneResourceIds parameter from this list at deploy time; an explicit value in a parameters.json file still overrides it. See docs/ACCESS.md 'DNS zones'. It's a plain array — list as many zones as you manage, one object per zone, e.g. [{ \"resourceGroup\": \"rg-dns\", \"name\": \"example.com\" }, { \"resourceGroup\": \"rg-dns\", \"name\": \"another-example.com\" }]. Add \"subscriptionId\" to an entry only if that zone lives in a different subscription than this deployment. NOTE: kept here (in the bot's own settings file) rather than a dedicated per-resource-type file, since Azure DNS zones don't map to any of the specific distribution-target settings files (appgw/arc/entraid/release/appservice/frontdoor) — flag for review if a dedicated dns.settings.json is ever introduced.",
+      "hostingPlan": {
+        "type": "FlexConsumption",
+        "premiumSku": "EP1"
+      },
+      "_hostingPlan_comment": "Compute plan for the bot's Function App. Leave \"type\" at \"FlexConsumption\" (the default) — pay-per-execution, scales to zero, no configuration needed. Set it to \"ElasticPremium\" only once Flex Consumption's own capacity ceiling (see docs/setup/enterprise/disaster-recovery.md 'Capacity knobs') is a genuine, confirmed constraint — Premium is always-on dedicated compute you pay for continuously, not a free upgrade. \"premiumSku\" ('EP1'/'EP2'/'EP3', more vCPU/memory per step) is only read when type is ElasticPremium. IMPORTANT: this is NOT an in-place upgrade switch — flipping it here only affects the NEXT deployment of a Function App under this name; Azure has no portal/CLI/ARM operation that converts an already-deployed Flex Consumption app to Premium, so switching an existing bot means provisioning it under a new name and cutting traffic over (same doc). The ElasticPremium branch has not been verified against a live deployment.",
+      "managedKeyVaults": [],
+      "_managedKeyVaults_comment": "Additional, pre-existing Azure Key Vaults this bot fully manages certificates in — equivalent 'home' vaults beyond its own: it can issue new certificates directly into them (selectable in the web UI), and renews/distributes from there via the existing daily renewal timer. Discovery is polling-only — no Event Grid subscription is created on these vaults (unlike the bot's own), avoiding the need for EventGrid EventSubscription Contributor on infrastructure this bot doesn't own. Reference EXISTING vaults by resourceGroup + name, not a full resource ID. Each one is granted the SAME three roles the bot holds on its own vault — Key Vault Certificates Officer, Key Vault Secrets Officer, Key Vault Contributor (see Deployment/infrastructure/bot/modules/keyvault_rbac.bicep) — scoped to exactly that vault, nothing broader. It's a plain array — list as many vaults as you manage, one object per vault, e.g. [{ \"resourceGroup\": \"rg-shared\", \"name\": \"kv-team-a\" }]. Add \"subscriptionId\" to an entry only if that vault lives in a different subscription than this deployment.",
+      "entraReaderApp": {
+        "tenantId": "",
+        "applicationId": ""
+      },
+      "_entraReaderApp_comment": "Optional. A SEPARATE Entra ID app registration, used ONLY for read-only Microsoft Graph listing (App Registrations/Enterprise Applications pages, and the daily directory sync) — an alternative bootstrap path for tenants that don't want to (or can't yet) admin-consent Application.ReadWrite.OwnedBy on the bot's own managed identity (see docs/ACCESS.md). Leave both fields empty (the default) to skip this entirely — the bot then falls back to its own managed identity for every Graph call, exactly as before. To use it: create an app registration with the Microsoft Graph APPLICATION permission Application.Read.All (admin-consented), generate a client secret for it, put that app's Tenant ID and Application (client) ID here, and put the CLIENT SECRET VALUE in Deployment/settings/main.parameters.json's entraReaderAppClientSecret parameter instead (git-ignored — never put a secret in this settings file). On deploy, that secret is written into this bot's own Key Vault (as 'entra-reader-app-client-secret') and the app reads it from there at runtime — it is never stored anywhere else. The bot's own managed identity is still the only identity ever used to WRITE credentials (addPassword/removePassword) — this reader app can only read. When Application.ReadWrite.OwnedBy is later admin-consented on the bot's own identity, the next daily sync automatically starts reporting previously-unmanaged objects the bot now owns as 'Managed by AutoCertBot', regardless of whether this reader app is still configured. This app's applicationId is also, if set, automatically added as one of Deployment/settings/resources/entraid.settings.json's implicit self-owned applications — see that file's _comment.",
+      "entraSubTenant": {
+        "tenantId": "",
+        "applicationId": "",
+        "displayName": ""
+      },
+      "_entraSubTenant_comment": "Optional. A SEPARATE Entra ID app registration living in a DIFFERENT ('sub-') tenant than the one this bot is deployed into, used to read AND rotate secrets/certificates on App Registrations/Enterprise Applications/App Proxies that live there — e.g. an Entra ID External Tenant used for public-facing services. Leave all three fields empty (the default) to skip this entirely. To use it: in the SUB-TENANT, create an app registration with the Microsoft Graph APPLICATION permission Application.ReadWrite.OwnedBy (admin-consented), generate a client secret for it, and add it as an Owner on every object it should rotate there — exactly like this bot's own identity is set up in its home tenant (see docs/ACCESS.md). Put that app's Tenant ID and Application (client) ID here, an optional \"displayName\" label to show in the web UI's Tenant column (e.g. \"Contoso External\" — falls back to a generic \"Sub-tenant\" label when empty), and put the CLIENT SECRET VALUE in Deployment/settings/main.parameters.json's entraSubTenantAppClientSecret parameter instead (git-ignored — never put a secret in this settings file). On deploy, that secret is written into this bot's own Key Vault (as 'entra-subtenant-app-client-secret') and the app reads it from there at runtime. Objects from the sub-tenant are merged into the same App Registrations/Enterprise Applications/App Proxies pages as the home tenant, distinguished only by the Tenant column and their own independent ownership check. NOTE: this app lives in a different tenant than this deployment's own Azure CLI session, so Deployment/Deploy.ps1 cannot own-add it automatically the way it does for entraReaderApp/entraid.settings.json's applications list — see docs/setup/entra-id/requirements.md#4-optional-rotate-credentials-in-a-separate-sub--tenant for the one-time manual per-object Owner grant, performed while logged into the sub-tenant.",
+      "authentication": {
+        "tenantId": "",
+        "clientId": "",
+        "allowedAudiences": [],
+        "requireAppRoles": true
+      },
+      "_authentication_comment": "App Service Authentication ('Easy Auth') for the standard (non-Enterprise) deployment path — Phase 40 Part 1. Same shape and same underlying app registration mechanism as enterprise.settings.json's authentication section; the two are separate settings only so each mode's app registration can be managed independently. Leave clientId empty (the default) to skip Easy Auth entirely, same as always — every endpoint under Functions/Http stays AuthorizationLevel.Anonymous, so anyone who can reach the app can issue, revoke and redistribute certificates. Run Deployment/Pre-install.ps1 to create the app registration (including the six app roles — see docs/setup/enterprise/app-roles.json despite the folder name, it's shared by both modes), then put its Directory (tenant) ID in 'tenantId' and its Application (client) ID in 'clientId' here. 'allowedAudiences' is optional and normally left empty. 'requireAppRoles' should stay true — false lets ANY authenticated tenant user operate the bot, which is authentication without authorization. See docs/getting-started/azure-setup.md's 'Enabling Authentication' section.",
+      "placement": {
+        "compute": {
+          "resourceGroup": "",
+          "subscriptionId": "",
+          "createResourceGroup": null
+        },
+        "storage": {
+          "resourceGroup": "",
+          "subscriptionId": "",
+          "createResourceGroup": null
+        },
+        "keyVault": {
+          "resourceGroup": "",
+          "subscriptionId": "",
+          "createResourceGroup": null
+        },
+        "logAnalytics": {
+          "resourceGroup": "",
+          "subscriptionId": "",
+          "createResourceGroup": null
+        }
+      },
+      "_placement_comment": "ADVANCED — kept last in this file on purpose: leave every field below at its default (empty/null) unless a piece THIS DEPLOYMENT CREATES must instead land in a resource group/subscription it does not own, e.g. a platform team's pre-vended hub resource group in a hub-and-spoke topology. It is NOT for referencing a resource that already exists elsewhere and that this deployment must not touch — that is what keyVault/managedKeyVaults/monitoring.existingWorkspaceResourceId above are for; placement never applies to those. Covers the four pieces Deployment/infrastructure/main.bicep can create — compute (Function App/Plan/App Insights), storage, Key Vault, and Log Analytics. The Azure region stays the single shared 'location' parameter for everything regardless of placement. Three ways to set a component: (1) leave both resourceGroup and subscriptionId empty (the default, for all four, and the only choice most deployments ever need) — that piece lands in the bot's own shared resource group (botResourceGroupName, derived from naming.settings.json) in this deployment's own subscription; (2) set subscriptionId alone, leaving resourceGroup empty — that piece still uses the same naming-standard botResourceGroupName, but created/referenced in the given (not-owned) subscription instead; (3) set resourceGroup (and, if it's in a different subscription, subscriptionId) to place that piece in an explicitly named (not-owned) resource group instead. createResourceGroup is null by default, meaning \"do whatever the top-level createResourceGroups parameter says\"; set it to true/false explicitly per component when this deployment must not create the not-owned resource group itself (the platform team already vends it). Key Vault/Log Analytics placement is only consulted when this deployment actually creates that resource (keyVault.createNew / monitoring.createNew above) — a referenced EXISTING vault or workspace already fully determines its own location and ignores placement entirely. Storage and compute are always newly created by this deployment, so placement always applies to them."
+    },
+    "enterpriseDefaults": "[variables('$fxv#0').enterprise]",
+    "enterpriseEnabled": "[coalesce(tryGet(parameters('enterprise'), 'enabled'), false())]",
+    "enterpriseAuthentication": "[union(variables('enterpriseDefaults').authentication, coalesce(tryGet(parameters('enterprise'), 'authentication'), createObject()))]",
+    "effectiveEnterprise": "[if(variables('enterpriseEnabled'), union(variables('enterpriseDefaults'), parameters('enterprise'), createObject('authentication', union(variables('enterpriseAuthentication'), createObject('tenantId', if(empty(variables('enterpriseAuthentication').tenantId), tenant().tenantId, variables('enterpriseAuthentication').tenantId))))), variables('enterpriseDefaults'))]",
+    "enterpriseWorkspaceId": "[if(variables('enterpriseEnabled'), coalesce(tryGet(tryGet(parameters('enterprise'), 'monitoring'), 'logAnalyticsWorkspaceResourceId'), ''), '')]",
+    "defaultMonitoring": "[variables('$fxv#1').monitoring]"
   },
   "resources": [
     {
@@ -74,7 +216,11 @@
           },
           "resourceGroupTags": {
             "value": "[parameters('resourceGroupTags')]"
-          }
+          },
+          "enterprise": {
+            "value": "[variables('effectiveEnterprise')]"
+          },
+          "monitoring": "[if(empty(variables('enterpriseWorkspaceId')), createObject('value', variables('defaultMonitoring')), createObject('value', createObject('createNew', false(), 'existingWorkspaceResourceId', variables('enterpriseWorkspaceId'))))]"
         },
         "template": {
           "$schema": "https://schema.management.azure.com/schemas/2018-05-01/subscriptionDeploymentTemplate.json#",
@@ -84,7 +230,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "9157707195519142075"
+              "templateHash": "2146263453851544504"
             }
           },
           "definitions": {
@@ -587,7 +733,7 @@
               "type": "object",
               "defaultValue": {},
               "metadata": {
-                "description": "Optional overrides for settings/naming.settings.json's \"naming\" section, e.g. { \"customerPrefix\": \"fabrikam\", \"regionCode\": \"we\", \"environment\": \"p\" }. Empty (the default) uses the settings file as it is. Used by the portal's \"Deploy to Azure\" form, which has no settings file to edit."
+                "description": "Optional overrides for settings/naming.settings.json's \"naming\" section, e.g. { \"customerPrefix\": \"fabrikam\", \"regionCode\": \"auto\", \"instance\": \"02\", \"environment\": \"p\" }. Empty (the default) uses the settings file as it is. Used by the portal's \"Deploy to Azure\" form, which has no settings file to edit."
               }
             },
             "resourceGroupTags": {
@@ -885,12 +1031,12 @@
                 "workload": "autocert",
                 "shortWorkload": "aca",
                 "_shortWorkload_comment": "Used for length-limited resources (Storage max 24, Key Vault max 24). Keep it short.",
-                "regionCode": "sc",
-                "_regionCode_comment": "Short region token embedded in names ('sc' = swedencentral). Independent of the 'location' deployment parameter, which controls the actual Azure region the resources are deployed to.",
+                "regionCode": "auto",
+                "_regionCode_comment": "Short region token embedded in names. 'auto' derives it from the 'location' deployment parameter via Deployment/infrastructure/regionCodes.json ('sc' for swedencentral, 'we' for westeurope, ...); or set 1-3 lowercase letters/digits yourself. Names only: 'location' alone decides where the resources are deployed.",
                 "instance": "01",
-                "_instance_comment": "Instance number for this deployment of the workload, zero-padded two digits.",
+                "_instance_comment": "Instance number for this deployment of the workload, zero-padded two digits. Any instance other than 01 also gets its own resource group and storage account, so several instances can run side by side in one subscription and environment.",
                 "environment": "t",
-                "_environment_comment": "Single-letter environment token: t = test, d = dev, p = prod.",
+                "_environment_comment": "Environment token: t = test, d = dev, p = prod, or your own 1-4 lowercase letters/digits (e.g. 'prod', 'qa').",
                 "separator": "-",
                 "suffix": "",
                 "uniqueSeed": "auto",
@@ -1725,6 +1871,68 @@
               },
               "_placement_comment": "ADVANCED — kept last in this file on purpose: leave every field below at its default (empty/null) unless a piece THIS DEPLOYMENT CREATES must instead land in a resource group/subscription it does not own, e.g. a platform team's pre-vended hub resource group in a hub-and-spoke topology. It is NOT for referencing a resource that already exists elsewhere and that this deployment must not touch — that is what keyVault/managedKeyVaults/monitoring.existingWorkspaceResourceId above are for; placement never applies to those. Covers the four pieces Deployment/infrastructure/main.bicep can create — compute (Function App/Plan/App Insights), storage, Key Vault, and Log Analytics. The Azure region stays the single shared 'location' parameter for everything regardless of placement. Three ways to set a component: (1) leave both resourceGroup and subscriptionId empty (the default, for all four, and the only choice most deployments ever need) — that piece lands in the bot's own shared resource group (botResourceGroupName, derived from naming.settings.json) in this deployment's own subscription; (2) set subscriptionId alone, leaving resourceGroup empty — that piece still uses the same naming-standard botResourceGroupName, but created/referenced in the given (not-owned) subscription instead; (3) set resourceGroup (and, if it's in a different subscription, subscriptionId) to place that piece in an explicitly named (not-owned) resource group instead. createResourceGroup is null by default, meaning \"do whatever the top-level createResourceGroups parameter says\"; set it to true/false explicitly per component when this deployment must not create the not-owned resource group itself (the platform team already vends it). Key Vault/Log Analytics placement is only consulted when this deployment actually creates that resource (keyVault.createNew / monitoring.createNew above) — a referenced EXISTING vault or workspace already fully determines its own location and ignores placement entirely. Storage and compute are always newly created by this deployment, so placement always applies to them."
             },
+            "$fxv#27": {
+              "_comment": "Short region code used in resource names when naming.regionCode is 'auto' (the portal form's default). Keys are Azure region names (location), values are 1-3 lowercase letters/digits, unique within this file. A region missing here falls back to the first three letters of its name; set naming.regionCode yourself to override. See Deployment/docs/reference/naming.md.",
+              "australiacentral": "auc",
+              "australiacentral2": "ac2",
+              "australiaeast": "ae",
+              "australiasoutheast": "ase",
+              "austriaeast": "ate",
+              "belgiumcentral": "bec",
+              "brazilsouth": "brs",
+              "brazilsoutheast": "bse",
+              "canadacentral": "cac",
+              "canadaeast": "cae",
+              "centralindia": "inc",
+              "centralus": "cus",
+              "chilecentral": "clc",
+              "denmarkeast": "dke",
+              "eastasia": "ea",
+              "eastus": "eus",
+              "eastus2": "eu2",
+              "francecentral": "frc",
+              "francesouth": "frs",
+              "germanynorth": "gn",
+              "germanywestcentral": "gwc",
+              "indonesiacentral": "idc",
+              "israelcentral": "ilc",
+              "italynorth": "itn",
+              "japaneast": "jpe",
+              "japanwest": "jpw",
+              "jioindiacentral": "jic",
+              "jioindiawest": "jiw",
+              "koreacentral": "krc",
+              "koreasouth": "krs",
+              "malaysiawest": "myw",
+              "mexicocentral": "mxc",
+              "newzealandnorth": "nzn",
+              "northcentralus": "ncu",
+              "northeurope": "ne",
+              "norwayeast": "nwe",
+              "norwaywest": "nww",
+              "polandcentral": "plc",
+              "qatarcentral": "qac",
+              "southafricanorth": "san",
+              "southafricawest": "saw",
+              "southcentralus": "scu",
+              "southeastasia": "sea",
+              "southindia": "ins",
+              "spaincentral": "esc",
+              "swedencentral": "sc",
+              "swedensouth": "ss",
+              "switzerlandnorth": "szn",
+              "switzerlandwest": "szw",
+              "uaecentral": "uac",
+              "uaenorth": "uan",
+              "uksouth": "uks",
+              "ukwest": "ukw",
+              "westcentralus": "wcu",
+              "westeurope": "we",
+              "westindia": "inw",
+              "westus": "wus",
+              "westus2": "wu2",
+              "westus3": "wu3"
+            },
             "$fxv#3": {
               "_comment": "Deployment-time resource references for the Certificate Automation Bot itself: which subscription to target, which Function App Deployment/Update.ps1 pushes onto, the Key Vault to use, DNS zones the bot may manage, and the optional entraReaderApp/entraSubTenant Entra ID app registrations (Microsoft Graph access, not who may operate the bot — see entraReaderApp/entraSubTenant below and Deployment/settings/resources/entraid.settings.json for the separate list of applications the bot should be added as Owner of). naming.settings.json (Deployment/settings/naming.settings.json) controls how NEW resource names are built; this file controls references to resources that already exist and deployment defaults for the bot's own core deployment. Deployment/infrastructure/main.bicep, Deployment/infrastructure/bot/azuredeploy.bicep, Deployment/infrastructure/update/azuredeploy.bicep, Deployment/Deploy.ps1, Development/Release.ps1, and Deployment/Update.ps1 all read from this and the other Deployment/settings/*.json files.",
               "subscriptionId": "",
@@ -2033,9 +2241,12 @@
             "suffix": "[coalesce(tryGet(variables('n'), 'suffix'), '')]",
             "workload": "[variables('n').workload]",
             "shortWorkload": "[coalesce(tryGet(variables('n'), 'shortWorkload'), variables('n').workload)]",
-            "regionCode": "[coalesce(tryGet(variables('n'), 'regionCode'), 'sc')]",
+            "regionCodes": "[variables('$fxv#27')]",
+            "regionCodeSetting": "[coalesce(tryGet(variables('n'), 'regionCode'), 'auto')]",
+            "regionCode": "[if(or(empty(variables('regionCodeSetting')), equals(variables('regionCodeSetting'), 'auto')), coalesce(tryGet(variables('regionCodes'), toLower(parameters('location'))), take(toLower(parameters('location')), 3)), variables('regionCodeSetting'))]",
             "instance": "[coalesce(tryGet(variables('n'), 'instance'), '01')]",
             "envToken": "[variables('n').environment]",
+            "instanceToken": "[if(equals(variables('instance'), '01'), '', variables('instance'))]",
             "uniqueSeed": "[if(equals(coalesce(tryGet(variables('n'), 'uniqueSeed'), 'auto'), 'auto'), uniqueString(subscription().id, variables('workload'), variables('envToken')), variables('n').uniqueSeed)]",
             "unique": "[toLower(take(variables('uniqueSeed'), coalesce(tryGet(variables('n'), 'uniqueLength'), 6)))]",
             "appendUnique": "[coalesce(tryGet(variables('settings'), 'appendUniqueTo'), createArray())]",
@@ -2049,8 +2260,10 @@
             "appServicePlanName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').appServicePlan, variables('workload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('uPlan'), variables('suffix')), variables('sep'))]",
             "appInsightsName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').appInsights, variables('workload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('uInsights'), variables('suffix')), variables('sep'))]",
             "logAnalyticsWorkspaceName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').logAnalytics, variables('workload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('uLog'), variables('suffix')), variables('sep'))]",
-            "botStorageAccountName": "[__bicep.storageName(createArray(variables('cp'), variables('abbr').storageAccount, variables('shortWorkload'), variables('envToken'), variables('uStorage'), variables('suffix')))]",
-            "keyVaultName": "[take(__bicep.joinName(createArray(variables('cp'), variables('abbr').keyVault, variables('shortWorkload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('uKeyVault'), variables('suffix')), variables('sep')), 24)]",
+            "botStorageAccountName": "[__bicep.storageName(createArray(variables('cp'), variables('abbr').storageAccount, variables('shortWorkload'), variables('instanceToken'), variables('envToken'), variables('uStorage'), variables('suffix')))]",
+            "keyVaultNameFull": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').keyVault, variables('shortWorkload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('uKeyVault'), variables('suffix')), variables('sep'))]",
+            "keyVaultNameCompact": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').keyVault, variables('regionCode'), variables('instance'), variables('envToken'), variables('uKeyVault'), variables('suffix')), variables('sep'))]",
+            "keyVaultName": "[take(if(and(greater(length(variables('envToken')), 1), greater(length(variables('keyVaultNameFull')), 24)), variables('keyVaultNameCompact'), variables('keyVaultNameFull')), 24)]",
             "eventGridSystemTopicName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').eventGridSystemTopic, variables('workload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('suffix')), variables('sep'))]",
             "userAssignedIdentityName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').userAssignedIdentity, variables('workload'), variables('regionCode'), variables('instance'), variables('envToken'), variables('suffix')), variables('sep'))]",
             "functionAppIdentityName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').userAssignedIdentity, variables('workload'), 'app', variables('regionCode'), variables('instance'), variables('envToken'), variables('suffix')), variables('sep'))]",
@@ -2068,7 +2281,7 @@
               "userAssignedIdentityName": "[variables('userAssignedIdentityName')]",
               "functionAppIdentityName": "[variables('functionAppIdentityName')]"
             },
-            "botResourceGroupName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').resourceGroup, variables('settings').resourceGroups.bot, variables('envToken'), variables('suffix')), variables('sep'))]",
+            "botResourceGroupName": "[__bicep.joinName(createArray(variables('cp'), variables('abbr').resourceGroup, variables('settings').resourceGroups.bot, variables('instanceToken'), variables('envToken'), variables('suffix')), variables('sep'))]",
             "registryTableName": "[variables('botResourceNames').distributionRegistryTableName]",
             "registryTableServiceUri": "[format('https://{0}.table.{1}', variables('botResourceNames').storageAccountName, environment().suffixes.storage)]",
             "distributionRegistryAppSettings": [
@@ -9746,6 +9959,10 @@
     "keyVaultName": {
       "type": "string",
       "value": "[reference(subscriptionResourceId('Microsoft.Resources/deployments', format('autocert-{0}', uniqueString(deployment().name))), '2025-04-01').outputs.keyVaultName.value]"
+    },
+    "enterpriseEnabled": {
+      "type": "bool",
+      "value": "[reference(subscriptionResourceId('Microsoft.Resources/deployments', format('autocert-{0}', uniqueString(deployment().name))), '2025-04-01').outputs.enterpriseEnabled.value]"
     }
   }
 }

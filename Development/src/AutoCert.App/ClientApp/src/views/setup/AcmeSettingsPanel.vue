@@ -185,7 +185,7 @@ function handleAccountRemove(accountId: string) {
     <template #help>
       External Account Binding (EAB) credentials that link the bot's ACME account(s) to your
       certificate authority. Most CAs (e.g. GlobalSign, Google Trust Services, SSL.com,
-      ZeroSSL, DigiCert) only need one. Some require a separate account per
+      ZeroSSL, DigiCert) only need one. Some, such as Telia CA-Service, require a separate account per
       certificate product (RSA DV, RSA OV, EC DV) — add one entry per account and pick which
       one each certificate uses when it's issued.
     </template>

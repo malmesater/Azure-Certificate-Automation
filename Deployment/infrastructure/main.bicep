@@ -25,7 +25,7 @@ param location string
 @description('When true, this template creates the resource group. Set to false when deploying into a resource group that already exists.')
 param createResourceGroups bool = true
 
-@description('Optional overrides for settings/naming.settings.json\'s "naming" section, e.g. { "customerPrefix": "fabrikam", "regionCode": "we", "environment": "p" }. Empty (the default) uses the settings file as it is. Used by the portal\'s "Deploy to Azure" form, which has no settings file to edit.')
+@description('Optional overrides for settings/naming.settings.json\'s "naming" section, e.g. { "customerPrefix": "fabrikam", "regionCode": "auto", "instance": "02", "environment": "p" }. Empty (the default) uses the settings file as it is. Used by the portal\'s "Deploy to Azure" form, which has no settings file to edit.')
 param namingOverrides object = {}
 
 @description('Tags to apply to the resource group itself.')
@@ -223,9 +223,21 @@ var sep = n.?separator ?? '-'
 var suffix = n.?suffix ?? ''
 var workload = n.workload
 var shortWorkload = n.?shortWorkload ?? n.workload
-var regionCode = n.?regionCode ?? 'sc'
+// regionCode 'auto' (or empty) derives the code from the deployment's location via
+// regionCodes.json, e.g. swedencentral -> sc. A region missing there falls back to the first
+// three letters of its name.
+var regionCodes = loadJsonContent('regionCodes.json')
+var regionCodeSetting = n.?regionCode ?? 'auto'
+var regionCode = empty(regionCodeSetting) || regionCodeSetting == 'auto'
+  ? (regionCodes[?toLower(location)] ?? take(toLower(location), 3))
+  : regionCodeSetting
 var instance = n.?instance ?? '01'
 var envToken = n.environment
+
+// The instance token for names that historically left it out (resource group, storage account).
+// Empty for instance 01, so every existing deployment keeps its names; any other instance gets
+// its own resource group and storage account instead of sharing instance 01's.
+var instanceToken = instance == '01' ? '' : instance
 
 // Unique token: deterministic per subscription+workload+env unless a fixed seed
 // is supplied in settings.
@@ -258,9 +270,17 @@ var appServicePlanName = joinName([cp, abbr.appServicePlan, workload, regionCode
 var appInsightsName = joinName([cp, abbr.appInsights, workload, regionCode, instance, envToken, uInsights, suffix], sep)
 var logAnalyticsWorkspaceName = joinName([cp, abbr.logAnalytics, workload, regionCode, instance, envToken, uLog, suffix], sep)
 
-// Key Vault (<=24 chars, dashed). Storage (<=24 chars, no dashes, no region/instance token).
-var botStorageAccountName = storageName([cp, abbr.storageAccount, shortWorkload, envToken, uStorage, suffix])
-var keyVaultName = take(joinName([cp, abbr.keyVault, shortWorkload, regionCode, instance, envToken, uKeyVault, suffix], sep), 24)
+// Key Vault (<=24 chars, dashed). Storage (<=24 chars, no dashes, no region token; instance token
+// only for instances other than 01, see instanceToken).
+var botStorageAccountName = storageName([cp, abbr.storageAccount, shortWorkload, instanceToken, envToken, uStorage, suffix])
+
+// A custom environment token longer than one letter can push the Key Vault name past 24 characters,
+// where truncation would cut the environment off. Such names drop the workload token instead, so
+// the environment and instance survive. Single-letter environments (every deployment before
+// custom environments existed) keep the full form, truncated as before.
+var keyVaultNameFull = joinName([cp, abbr.keyVault, shortWorkload, regionCode, instance, envToken, uKeyVault, suffix], sep)
+var keyVaultNameCompact = joinName([cp, abbr.keyVault, regionCode, instance, envToken, uKeyVault, suffix], sep)
+var keyVaultName = take(length(envToken) > 1 && length(keyVaultNameFull) > 24 ? keyVaultNameCompact : keyVaultNameFull, 24)
 
 // Event Grid System Topic + optional dedicated distribution identity — folded into the single
 // stack below (used to be a separate Automation resource group).
@@ -288,9 +308,10 @@ var botResourceNames = {
 }
 
 // -- Resource group name -------------------------------------------------------
-// Exception to the standard pattern: <cp>-rg-<purpose>-<env> (no workload/region/instance token).
+// Exception to the standard pattern: <cp>-rg-<purpose>[-<instance>]-<env> (no workload/region
+// token; the instance token only for instances other than 01, see instanceToken).
 
-var botResourceGroupName = joinName([cp, abbr.resourceGroup, settings.resourceGroups.bot, envToken, suffix], sep)
+var botResourceGroupName = joinName([cp, abbr.resourceGroup, settings.resourceGroups.bot, instanceToken, envToken, suffix], sep)
 
 // =============================================================================
 // Derived registry app settings (unchanged behaviour) — the distribution target

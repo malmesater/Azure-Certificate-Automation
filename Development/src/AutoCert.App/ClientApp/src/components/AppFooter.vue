@@ -10,6 +10,9 @@ defineProps<{
 }>();
 
 const repositoryUrl = 'https://github.com/malmesater/Azure-Certificate-Automation';
+// The update instructions: the "Update from GitHub" portal button, Update.ps1, and why re-running
+// an installation button is not the way to update.
+const updateGuideUrl = `${repositoryUrl}/blob/main/Deployment/docs/getting-started/deployment-setup.md#updating-from-the-azure-portal`;
 </script>
 
 <template>
@@ -27,6 +30,10 @@ const repositoryUrl = 'https://github.com/malmesater/Azure-Certificate-Automatio
             Version {{ latestVersion }} is available
           </a>
           <span v-else class="app-footer__update">Version {{ latestVersion }} is available</span>
+          ·
+          <a :href="updateGuideUrl" target="_blank" rel="noopener noreferrer" class="app-footer__update">
+            How to update
+          </a>
         </template>
       </span>
     </div>

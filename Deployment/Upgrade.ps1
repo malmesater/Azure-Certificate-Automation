@@ -295,8 +295,13 @@ else {
         if ($namingSettings.naming.suffix -cne $suffix) { $namingSettings.naming.suffix = $suffix; $namingChanged = $true }
         if ($namingSettings.abbreviations.functionApp -cne $functionAppAbbreviation) { $namingSettings.abbreviations.functionApp = $functionAppAbbreviation; $namingChanged = $true }
 
-        # Cross-check (informational only) against the resource group name: <customerPrefix>-rg-<purpose>-<environment>
+        # Cross-check (informational only) against the resource group name:
+        # <customerPrefix>-rg-<purpose>[-<instance>]-<environment>. The instance token is there only
+        # for instances other than 01 (see main.bicep's instanceToken) and is not part of <purpose>.
         $rgParts = $ResourceGroup -split [regex]::Escape($separator)
+        if ($instance -ne '01' -and $rgParts.Count -ge 5 -and $rgParts[-2] -ceq $instance) {
+            $rgParts = @($rgParts[0..($rgParts.Count - 3)]) + $rgParts[-1]
+        }
         if ($rgParts.Count -ge 4 -and $rgParts[1] -eq 'rg') {
             $rgPurpose = $rgParts[2..($rgParts.Count - 2)] -join $separator
             $rgEnvironment = $rgParts[-1]

@@ -40,8 +40,8 @@ is an API key/token entered directly on the web UI's **Setup** page, and there's
 2. **API Token:** paste your token
 3. Save
 
-**Alternative (not recommended):** a Global API Key also works instead of a token (less secure) —
-Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
+Use an API token. A Global API Key does **not** work here: the bot authenticates with
+`Authorization: Bearer <token>`, which Cloudflare accepts only for API tokens.
 
 ---
 
@@ -59,12 +59,23 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
   "Statement": [
     {
       "Effect": "Allow",
-      "Action": "route53:ChangeResourceRecordSets",
+      "Action": "route53:ListHostedZones",
+      "Resource": "*"
+    },
+    {
+      "Effect": "Allow",
+      "Action": [
+        "route53:ListResourceRecordSets",
+        "route53:ChangeResourceRecordSets"
+      ],
       "Resource": "arn:aws:route53:::hostedzone/*"
     }
   ]
 }
 ```
+
+The bot lists hosted zones to find the one that holds each domain, and lists record sets to find
+the TXT records it removes after validation, so all three actions are needed.
 
 4. **Security credentials** → **Create access key**
 5. Copy the **Access Key ID** and **Secret Access Key**
@@ -83,7 +94,13 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 1. Go to [GoDaddy Developer Portal](https://developer.godaddy.com/)
 2. **My Apps** → **Create Application**
-3. Copy the **API Key** and **API Secret**
+3. Create a **Production** key (an OTE/test key does not reach your real domains) and copy the
+   **API Key** and **API Secret**
+
+GoDaddy grants DNS API access only to accounts that meet its eligibility rules. In 2024 that meant
+at least 10 domains or a Discount Domain Club plan; GoDaddy has since lowered it to one active
+domain. If every call fails with `403 ACCESS_DENIED` ("Authenticated user is not allowed access"),
+the account is not eligible: check with GoDaddy support.
 
 ### Credentials in Web UI
 
@@ -111,15 +128,20 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ## Gandi
 
-### Get API Key
+### Get a Personal Access Token
 
 1. Go to [Gandi Admin](https://admin.gandi.net/)
-2. **Account** → **API keys** → generate a new key
+2. Create a **Personal Access Token** (PAT) for the organization that owns the domains
+3. Give it permission to manage the domains' technical configuration (LiveDNS), limited to the
+   domains the bot should handle, and copy it
+
+Gandi deprecated its older API keys in favour of PATs in March 2025. The bot authenticates with
+`Authorization: Bearer <token>`, which works only with a PAT.
 
 ### Credentials in Web UI
 
-1. Web UI → **Setup** page → select **Gandi Live DNS**
-2. **API Key:** paste your key
+1. Web UI → **Setup** page → select **Gandi LiveDNS**
+2. **Personal access token:** paste your token
 3. Save
 
 ---
@@ -143,14 +165,16 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get API Token
 
-1. Configure PowerDNS API access and generate a token
-2. Note your PowerDNS API URL (e.g. `https://powerdns.example.com:8081`)
+1. Enable the PowerDNS HTTP API (`api=yes`, `api-key=...`, `webserver=yes`) and note the key
+2. Note your PowerDNS API URL (e.g. `https://powerdns.example.com:8081`). The bot adds `/api/v1`
+   when you give only the server; `https://powerdns.example.com:8081/api/v1` works too
 
 ### Credentials in Web UI
 
 1. Web UI → **Setup** page → select **PowerDNS**
-2. **API URL** / **API Token:** fill in your values
-3. Save
+2. **Endpoint URL** / **API key:** fill in your values
+3. **Server ID:** leave `localhost` unless your PowerDNS uses another server id
+4. Save
 
 ---
 
@@ -158,13 +182,15 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get Credentials
 
-1. Akamai Luna Control Center → API credentials management
-2. Generate credentials for the DNS API and copy the client ID/secret
+1. Akamai Control Center → **Identity & access** → create an API client with read-write access to
+   the **Edge DNS** (Config DNS) API
+2. Copy the EdgeGrid credentials: **host**, **client_token**, **client_secret**, **access_token**
 
 ### Credentials in Web UI
 
 1. Web UI → **Setup** page → select **Akamai Edge DNS**
-2. Fill in the Akamai-specific fields
+2. **Host**, **Client token**, **Client secret**, **Access token:** paste the matching values
+   (host without `https://`, e.g. `akab-xxxx.luna.akamaiapis.net`)
 3. Save
 
 ---
@@ -173,13 +199,26 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get API Credentials
 
-1. TransIP Control Panel → **Settings** → **API** → generate an API key/token
+TransIP authenticates with a key pair, and the bot keeps the private key in its own Key Vault and
+signs with it there, so the key material never leaves the vault.
+
+1. TransIP Control Panel → **Account** → **API** → turn the API on and **generate a key pair**.
+   Leave "accept only IP addresses from the whitelist" off: the bot asks TransIP for tokens that
+   work from any address, because a Function App's outbound IP addresses can change.
+2. Save the private key as a PEM file and import it into the bot's Key Vault as an RSA key:
+
+   ```bash
+   az keyvault key import --vault-name <bot-key-vault> --name transip --pem-file transip.pem
+   ```
+
+3. Delete the local PEM file.
 
 ### Credentials in Web UI
 
 1. Web UI → **Setup** page → select **TransIP**
-2. **API Token:** paste your token
-3. Save
+2. **Customer name:** your TransIP login name
+3. **Private key name:** the Key Vault key name from step 2 (`transip` above), not the key itself
+4. Save
 
 ---
 
@@ -187,12 +226,16 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get API Credentials
 
-1. United Domains account → API management → generate credentials
+1. Book the **DNS API** for your united-domains account (in your portfolio, or on the website)
+2. DNS API configuration page → **Create new API key**. The key has the form `prefix.secret` and
+   the secret is shown only once
+
+The API allows 1,200 requests per hour per key, far more than certificate renewals need.
 
 ### Credentials in Web UI
 
 1. Web UI → **Setup** page → select **United Domains**
-2. **API Key** / **API Token:** paste your credentials
+2. **API key:** paste the whole key, `prefix.secret`
 3. Save
 
 ---
@@ -201,12 +244,12 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get API Credentials
 
-1. Regfish account → API settings → generate an API token
+1. Regfish account → API settings → create an API key
 
 ### Credentials in Web UI
 
 1. Web UI → **Setup** page → select **Regfish**
-2. **API Token:** paste your token
+2. **API key:** paste your key
 3. Save
 
 ---
@@ -215,12 +258,13 @@ Cloudflare Dashboard → **API Tokens** → **View Global API Key**.
 
 ### Get API Credentials
 
-1. Ionos account → account settings → **API** → generate credentials
+1. Sign in at the [IONOS developer portal](https://developer.hosting.ionos.com/) → **API keys** →
+   create a key. You get a public prefix and a secret, shown only once
 
 ### Credentials in Web UI
 
-1. Web UI → **Setup** page → select **Ionos**
-2. **API Key** / **API Secret:** paste your credentials
+1. Web UI → **Setup** page → select **IONOS**
+2. **API key:** the prefix and secret joined by a dot, `prefix.secret`
 3. Save
 
 ---

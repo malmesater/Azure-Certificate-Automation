@@ -1,0 +1,46 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "metadata": {
+    "_generator": {
+      "name": "bicep",
+      "version": "0.47.16.16243",
+      "templateHash": "15996107268011136984"
+    }
+  },
+  "parameters": {
+    "functionAppName": {
+      "type": "string",
+      "metadata": {
+        "description": "Name of the existing AutoCert Function App to update, in this resource group."
+      }
+    },
+    "appPackageUri": {
+      "type": "string",
+      "metadata": {
+        "description": "URL of the release package. The form passes the latest GitHub Release, or the release of the version entered."
+      }
+    }
+  },
+  "resources": [
+    {
+      "type": "Microsoft.Web/sites/extensions",
+      "apiVersion": "2025-03-01",
+      "name": "[format('{0}/{1}', parameters('functionAppName'), 'onedeploy')]",
+      "properties": {
+        "packageUri": "[parameters('appPackageUri')]",
+        "type": "zip"
+      }
+    }
+  ],
+  "outputs": {
+    "functionAppName": {
+      "type": "string",
+      "value": "[parameters('functionAppName')]"
+    },
+    "appPackageUri": {
+      "type": "string",
+      "value": "[parameters('appPackageUri')]"
+    }
+  }
+}

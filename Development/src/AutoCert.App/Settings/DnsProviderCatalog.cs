@@ -82,7 +82,7 @@ public static class DnsProviderCatalog
             DisplayName = "Gandi LiveDNS",
             Fields =
             [
-                Field("ApiKey", "API key", required: true, isSecret: true)
+                Field("ApiKey", "Personal access token", required: true, isSecret: true, helpText: "A Gandi personal access token (PAT) allowed to manage the domains' technical configuration (LiveDNS). Gandi's older API keys are deprecated and are not accepted here.")
             ]
         },
         new()
@@ -91,7 +91,7 @@ public static class DnsProviderCatalog
             DisplayName = "GoDaddy",
             Fields =
             [
-                Field("ApiKey", "API key", required: true, isSecret: true),
+                Field("ApiKey", "API key", required: true, isSecret: true, helpText: "A production key (not OTE) from developer.godaddy.com. GoDaddy only grants DNS API access to accounts that meet its eligibility rules; otherwise every call fails with 403 ACCESS_DENIED."),
                 Field("ApiSecret", "API secret", required: true, isSecret: true)
             ]
         },
@@ -114,7 +114,7 @@ public static class DnsProviderCatalog
             DisplayName = "IONOS",
             Fields =
             [
-                Field("ApiKey", "API key", required: true, isSecret: true)
+                Field("ApiKey", "API key", required: true, isSecret: true, helpText: "Public prefix and secret joined by a dot: prefix.secret.")
             ]
         },
         new()
@@ -135,7 +135,7 @@ public static class DnsProviderCatalog
             DisplayName = "PowerDNS",
             Fields =
             [
-                Field("Endpoint", "Endpoint URL", required: true),
+                Field("Endpoint", "Endpoint URL", required: true, helpText: "The PowerDNS API URL, e.g. https://powerdns.example.com:8081 or https://powerdns.example.com:8081/api/v1; /api/v1 is added when only the server is given."),
                 Field("ApiKey", "API key", required: true, isSecret: true),
                 Field("ServerId", "Server ID", defaultValue: "localhost")
             ]
@@ -177,7 +177,7 @@ public static class DnsProviderCatalog
             DisplayName = "United Domains",
             Fields =
             [
-                Field("ApiKey", "API key", required: true, isSecret: true)
+                Field("ApiKey", "API key", required: true, isSecret: true, helpText: "Public prefix and secret joined by a dot: prefix.secret. The DNS API must be booked for the account first.")
             ]
         }
     ];

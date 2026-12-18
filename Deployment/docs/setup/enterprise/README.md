@@ -10,6 +10,17 @@ workspace.
 It is entirely opt-in. Deploying without `-Enterprise` produces the exact same standard,
 publicly-reachable topology the bot has always had — nothing in this document changes that path.
 
+There are two ways to deploy it:
+
+- **From GitHub, in the Azure portal.** Use the **Deploy to Azure (Enterprise)** button: a form
+  asks for everything below and deploys the latest published release. Your network must let
+  AutoCert reach GitHub. See [Deploy to Azure from GitHub](#deploy-to-azure-from-github).
+- **With `Deploy.ps1 -Enterprise`.** This uses the settings files and can deploy from your own
+  release storage account, so nothing has to come from GitHub. The rest of this document
+  describes this path.
+
+Either way, run `Deployment/Pre-install.ps1` first.
+
 > **Live and reserved settings.** The table in [What each field controls](#what-each-field-controls)
 > marks every setting **Live** or **Reserved** — a *Reserved* field is validated and safe to fill
 > in now, but has no effect on the deployment yet.
@@ -17,12 +28,13 @@ publicly-reachable topology the bot has always had — nothing in this document 
 ## Table of contents
 
 1. [Prerequisites](#prerequisites)
-2. [Setup](#setup)
-3. [What each field controls](#what-each-field-controls)
-4. [Deploying](#deploying)
-5. [Migrating an existing deployment](#migrating-an-existing-deployment)
-6. [Verifying](#verifying)
-7. [Troubleshooting](#troubleshooting)
+2. [Deploy to Azure from GitHub](#deploy-to-azure-from-github)
+3. [Setup](#setup)
+4. [What each field controls](#what-each-field-controls)
+5. [Deploying](#deploying)
+6. [Migrating an existing deployment](#migrating-an-existing-deployment)
+7. [Verifying](#verifying)
+8. [Troubleshooting](#troubleshooting)
 
 ---
 
@@ -65,6 +77,122 @@ Two subnets in the VNet, and they must be different subnets:
 `Deployment/Deploy.ps1 -Enterprise` checks the integration subnet's delegation and both subnets'
 existence with read-only `az` calls before deploying anything — see
 [Troubleshooting](#troubleshooting) for what it reports when something's missing.
+
+---
+
+## Deploy to Azure from GitHub
+
+[![Deploy to Azure (Enterprise)](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2Fportal.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2FuiFormDefinition.enterprise.json)
+
+The Enterprise button deploys the same topology as `Deploy.ps1 -Enterprise`, from the Azure
+portal, running the latest release published on GitHub. It uses the same template as the standard
+button ([`portal.json`](../../../infrastructure/portal.json)) with its own form
+([`uiFormDefinition.enterprise.json`](../../../infrastructure/uiFormDefinition.enterprise.json)).
+You need the [prerequisites](#prerequisites) above in place first.
+
+### GitHub must be reachable
+
+With this path, AutoCert's code comes from GitHub, both at deployment and at every update:
+
+- The deployment fetches the release package from GitHub Releases
+  (`github.com/malmesater/Azure-Certificate-Automation/releases/...`).
+- `Update.ps1` fetches newer packages from the same place.
+- The app checks `api.github.com` once a day for new releases and shows them in the web UI.
+
+If your firewall routes AutoCert's outbound traffic, it must allow the GitHub destinations in the
+[firewall allowlist](firewall-allowlist.md#release-checks).
+
+If your organisation does not allow AutoCert to reach GitHub, do not use the button. Deploy with
+`Deploy.ps1 -Enterprise` from a release storage account of your own instead (`release.source`
+`storage` in `release.settings.json`, published with `Development/Release.ps1`). The deployment and
+updates then stay inside your own Azure environment. See
+[Deployment settings files](../../reference/configuration.md#deployment-settings-files).
+
+### 1. Run Pre-install.ps1 first
+
+Run `Deployment/Pre-install.ps1` **before** you open the form. The form only references an
+existing app registration: a template cannot create one, and without it nobody can sign in to
+AutoCert. The easiest place to run the script is Azure Cloud Shell (PowerShell), which is already
+signed in:
+
+```powershell
+git clone https://github.com/malmesater/Azure-Certificate-Automation.git
+./Azure-Certificate-Automation/Deployment/Pre-install.ps1
+```
+
+It creates the app registration with AutoCert's app roles and prints the **Application (client)
+ID**. Copy that ID — the form asks for it. You need a role that can create app registrations
+(for example Application Administrator). If you don't have one, hand the script to an Entra admin,
+as described in [Setup](#setup) step 2.
+
+The app registration must be in the same tenant as the subscription you deploy to. To use one in
+another tenant, deploy with `Deploy.ps1 -Enterprise` instead.
+
+### 2. Fill in the form
+
+| Step | What you choose | Notes |
+| --- | --- | --- |
+| Basics | Subscription, region, names | Same naming as the standard button, see [Resource naming](../../reference/naming.md). The virtual network must be in the region you pick |
+| Network | Virtual network, integration subnet, private endpoint subnet | Lists every virtual network in the region that you can read, in any subscription. The integration subnet list only shows subnets delegated to `Microsoft.App/environments`; the private endpoint list only shows subnets without a delegation |
+| Private DNS | Who registers the private endpoints, and the zones' resource group | The form checks which of the five `privatelink` zones exist and are linked to your virtual network. Missing ones are created and linked, as with `Deploy.ps1` |
+| Monitoring | Log Analytics workspace, alert receivers | An existing (central) workspace, or a new one in AutoCert's resource group |
+| Security | Client ID from Pre-install.ps1, managed identity, storage and Key Vault protection | The form looks up the client ID and warns if it can't find AutoCert's app roles on it. Purge protection must be confirmed, the same as `-AcceptPurgeProtection` |
+
+The account that deploys needs, besides Owner (or Contributor plus Role Based Access Control
+Administrator) on the subscription: join permission on the virtual network, and Private DNS Zone
+Contributor on the zones' resource group if any zone or link has to be created.
+
+Some things are only available through `Deploy.ps1 -Enterprise`: a sovereign cloud's zone names,
+placing a new workspace in a central resource group, the release storage path above, and moving an
+**existing** installation to Enterprise mode (see
+[Migrating an existing deployment](#migrating-an-existing-deployment)) — `Deploy.ps1` checks
+things the form cannot, such as the storage account's current redundancy.
+
+### 3. After the deployment
+
+`Deploy.ps1` does some of these for you; after the portal you do them yourself, for example in
+Cloud Shell. The deployment's **Outputs** show the Function App's name and host name.
+
+1. **Register the sign-in redirect URI** by running Pre-install.ps1 again with the host name:
+
+   ```powershell
+   ./Azure-Certificate-Automation/Deployment/Pre-install.ps1 -FunctionAppHostname <function-app>.azurewebsites.net
+   ```
+
+2. **Assign app roles** to the people or groups who should use AutoCert (Entra admin center →
+   Enterprise applications → *AutoCert API* → Users and groups). Nobody can sign in without one.
+3. **Make AutoCert owner of its own app registration**, and of every app registration whose
+   credentials it should rotate:
+
+   ```powershell
+   $principalId = az functionapp identity show --resource-group <resource-group> --name <function-app> --query "userAssignedIdentities.*.principalId | [0]" -o tsv
+   az ad app owner add --id <client-id> --owner-object-id $principalId
+   ```
+
+4. **Grant Microsoft Graph permissions** to AutoCert's managed identity, if you use the Entra ID
+   features. See [Entra ID requirements](../entra-id/requirements.md).
+5. **Grant access to what AutoCert manages** — DNS zones, App Services, Front Door and so on. See
+   [Granting RBAC permissions](../../getting-started/azure-setup.md#granting-rbac-permissions).
+
+The web UI has no public endpoint: open it from a machine inside your network (or connected to it).
+Then check the result with [Verifying](#verifying).
+
+### Updating
+
+When a newer release is published, the web UI's footer shows "Version X is available" to
+everyone who signs in. To update, use the **Update from GitHub** button (see
+[Updating from the Azure portal](../../getting-started/deployment-setup.md#updating-from-the-azure-portal)),
+or `Update.ps1`. Both only replace the code and leave every setting made in the web UI untouched:
+
+```powershell
+az account set --subscription <subscription-id>
+./Azure-Certificate-Automation/Deployment/Update.ps1 -ResourceGroup <resource-group> -FunctionAppName <function-app>
+```
+
+Run `git pull` in the clone first so the scripts are current. **Do not** use the Deploy to Azure
+(Enterprise) button again to update an existing installation: a redeploy from the portal sets the Function
+App's app settings back to the template's, and settings made in the web UI (ACME accounts, DNS
+providers and so on) are lost.
 
 ---
 

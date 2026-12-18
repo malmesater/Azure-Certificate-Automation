@@ -40,6 +40,12 @@ Contributor plus Role Based Access Control Administrator).
 Pick a subscription, a region and a short prefix for the resource names; the latest release is
 deployed into a resource group of its own. No tools needed.
 
+[![Deploy to Azure (Enterprise)](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2Fportal.json/uiFormDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fmalmesater%2FAzure-Certificate-Automation%2Fmain%2FDeployment%2Finfrastructure%2FuiFormDefinition.enterprise.json)
+
+**Enterprise:** deploys into your own virtual network, with private endpoints and sign-in required.
+Run `Deployment/Pre-install.ps1` first, and make sure AutoCert can reach GitHub — see
+[Deploy to Azure from GitHub](Deployment/docs/setup/enterprise/README.md#deploy-to-azure-from-github).
+
 ### With the scripts
 
 Needs the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli) and

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2021-09-09/uiFormDefinition.schema.json#",
+  "view": {
+    "kind": "Form",
+    "properties": {
+      "title": "Azure Certificate Automation — Update",
+      "steps": [
+        {
+          "name": "basics",
+          "label": "Update",
+          "elements": [
+            {
+              "name": "resourceScope",
+              "type": "Microsoft.Common.ResourceScope",
+              "subscription": {
+                "constraints": {
+                  "validations": [
+                    {
+                      "permission": "Microsoft.Web/sites/extensions/write",
+                      "message": "You need permission to deploy code to the Function App (Contributor, or Website Contributor, on its resource group)."
+                    }
+                  ]
+                }
+              },
+              "resourceGroup": {
+                "allowExisting": true
+              }
+            },
+            {
+              "name": "intro",
+              "type": "Microsoft.Common.TextBlock",
+              "visible": true,
+              "options": {
+                "text": "Replaces the code of an existing AutoCert installation with a release from GitHub. Nothing else changes: settings made in the web UI (ACME accounts, DNS providers, notifications) are kept. Choose the subscription and resource group AutoCert is installed in, above.",
+                "link": {
+                  "label": "Updating AutoCert",
+                  "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/getting-started/deployment-setup.md#updating-from-the-azure-portal"
+                }
+              }
+            },
+            {
+              "name": "functionAppQuery",
+              "type": "Microsoft.Solutions.ArmApiControl",
+              "condition": "[not(empty(steps('basics').resourceScope.resourceGroup.name))]",
+              "request": {
+                "method": "POST",
+                "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
+                "body": {
+                  "query": "[concat('resources | where type =~ \"microsoft.web/sites\" and kind contains \"functionapp\" and subscriptionId =~ \"', steps('basics').resourceScope.subscription.subscriptionId, '\" and resourceGroup =~ \"', steps('basics').resourceScope.resourceGroup.name, '\" | project name, location | order by name asc')]",
+                  "options": { "$top": 1000 }
+                },
+                "transforms": {
+                  "list": "data[*].{label: name, description: location, value: {name: name, location: location}}"
+                }
+              }
+            },
+            {
+              "name": "functionApp",
+              "type": "Microsoft.Common.DropDown",
+              "label": "AutoCert Function App",
+              "toolTip": "The Function App to update, for example fabrikam-func-autocert-we-01-p.",
+              "filter": true,
+              "constraints": {
+                "required": true,
+                "allowedValues": "[steps('basics').functionAppQuery.transformed.list]"
+              }
+            },
+            {
+              "name": "version",
+              "type": "Microsoft.Common.TextBox",
+              "label": "Version",
+              "placeholder": "Latest",
+              "toolTip": "Leave empty for the latest release. Enter a version, for example 1.4.0, to install that release instead — also to roll back.",
+              "constraints": {
+                "required": false,
+                "regex": "^$|^[vV]?[0-9]+\\.[0-9]+\\.[0-9]+$",
+                "validationMessage": "A version such as 1.4.0, or empty for the latest release."
+              }
+            },
+            {
+              "name": "enterpriseNote",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": true,
+              "options": {
+                "style": "Info",
+                "text": "The package is downloaded from GitHub Releases. For an Enterprise installation, your firewall must allow the GitHub download hosts in the allowlist.",
+                "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/firewall-allowlist.md#release-checks"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "outputs": {
+      "kind": "ResourceGroup",
+      "resourceGroupId": "[steps('basics').resourceScope.resourceGroup.id]",
+      "location": "[steps('basics').functionApp.location]",
+      "parameters": {
+        "functionAppName": "[steps('basics').functionApp.name]",
+        "appPackageUri": "[if(empty(steps('basics').version), 'https://github.com/malmesater/Azure-Certificate-Automation/releases/latest/download/autocert.zip', concat('https://github.com/malmesater/Azure-Certificate-Automation/releases/download/v', replace(toLower(steps('basics').version), 'v', ''), '/autocert.zip'))]"
+      }
+    }
+  }
+}

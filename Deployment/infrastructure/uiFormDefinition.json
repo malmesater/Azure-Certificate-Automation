@@ -53,7 +53,7 @@
                   "type": "Microsoft.Common.TextBlock",
                   "visible": true,
                   "options": {
-                    "text": "Names follow <prefix>-<type>-autocert-<region code>-01-<environment>, for example fabrikam-func-autocert-we-01-p. Function App and Key Vault names are global, so pick a prefix nobody else is likely to use."
+                    "text": "Names follow <prefix>-<type>-autocert-<region code>-<instance>-<environment>, for example fabrikam-func-autocert-we-01-p. Function App and Key Vault names are global, so pick a prefix nobody else is likely to use."
                   }
                 },
                 {
@@ -70,10 +70,24 @@
                 },
                 {
                   "name": "regionCode",
-                  "type": "Microsoft.Common.TextBox",
+                  "type": "Microsoft.Common.DropDown",
                   "label": "Region code",
-                  "defaultValue": "sc",
-                  "toolTip": "A short token for the region, used in names only — for example sc for Sweden Central or we for West Europe.",
+                  "defaultValue": "Automatic, from the region above",
+                  "toolTip": "A short token for the region, used in names only. Automatic picks the standard code for the region selected above, for example sc for Sweden Central, we for West Europe and ne for North Europe.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      { "label": "Automatic, from the region above", "value": "auto" },
+                      { "label": "Custom…", "value": "custom" }
+                    ]
+                  }
+                },
+                {
+                  "name": "regionCodeCustom",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Custom region code",
+                  "visible": "[equals(steps('basics').namingSection.regionCode, 'custom')]",
+                  "toolTip": "Your own region token, used in names only.",
                   "constraints": {
                     "required": true,
                     "regex": "^[a-z0-9]{1,3}$",
@@ -81,18 +95,53 @@
                   }
                 },
                 {
+                  "name": "instance",
+                  "type": "Microsoft.Common.DropDown",
+                  "label": "Instance",
+                  "defaultValue": "01",
+                  "toolTip": "Which instance this is, when you run more than one AutoCert in the same subscription and environment. Instance 01 uses the standard names; any other instance also gets its own resource group and storage account.",
+                  "constraints": {
+                    "required": true,
+                    "allowedValues": [
+                      { "label": "01", "value": "01" },
+                      { "label": "02", "value": "02" },
+                      { "label": "03", "value": "03" },
+                      { "label": "04", "value": "04" },
+                      { "label": "05", "value": "05" },
+                      { "label": "06", "value": "06" },
+                      { "label": "07", "value": "07" },
+                      { "label": "08", "value": "08" },
+                      { "label": "09", "value": "09" },
+                      { "label": "10", "value": "10" }
+                    ]
+                  }
+                },
+                {
                   "name": "environment",
                   "type": "Microsoft.Common.DropDown",
                   "label": "Environment",
                   "defaultValue": "Production (p)",
-                  "toolTip": "The environment letter at the end of every name.",
+                  "toolTip": "The environment token at the end of every name.",
                   "constraints": {
                     "required": true,
                     "allowedValues": [
                       { "label": "Production (p)", "value": "p" },
                       { "label": "Test (t)", "value": "t" },
-                      { "label": "Development (d)", "value": "d" }
+                      { "label": "Development (d)", "value": "d" },
+                      { "label": "Custom…", "value": "custom" }
                     ]
+                  }
+                },
+                {
+                  "name": "environmentCustom",
+                  "type": "Microsoft.Common.TextBox",
+                  "label": "Custom environment",
+                  "visible": "[equals(steps('basics').namingSection.environment, 'custom')]",
+                  "toolTip": "Your own environment token at the end of every name, for example prod, qa or lab.",
+                  "constraints": {
+                    "required": true,
+                    "regex": "^[a-z0-9]{1,4}$",
+                    "validationMessage": "1–4 lowercase letters and digits."
                   }
                 }
               ]
@@ -119,8 +168,9 @@
         "location": "[steps('basics').resourceScope.location.name]",
         "namingOverrides": {
           "customerPrefix": "[steps('basics').namingSection.customerPrefix]",
-          "regionCode": "[steps('basics').namingSection.regionCode]",
-          "environment": "[steps('basics').namingSection.environment]"
+          "regionCode": "[if(equals(steps('basics').namingSection.regionCode, 'custom'), steps('basics').namingSection.regionCodeCustom, 'auto')]",
+          "instance": "[steps('basics').namingSection.instance]",
+          "environment": "[if(equals(steps('basics').namingSection.environment, 'custom'), steps('basics').namingSection.environmentCustom, steps('basics').namingSection.environment)]"
         },
         "appPackageUri": "https://github.com/malmesater/Azure-Certificate-Automation/releases/latest/download/autocert.zip",
         "channel": "stable"

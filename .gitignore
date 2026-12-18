@@ -12,6 +12,7 @@ local.settings.json
 .vs/
 *.user
 *.suo
+.vscode/
 
 # Rider
 .idea/

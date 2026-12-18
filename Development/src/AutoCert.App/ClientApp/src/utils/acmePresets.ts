@@ -7,6 +7,11 @@
  * docs (dev.digicert.com/certcentral-apis/services-api/api-keys/acme-external-account-binding.html),
  * whose EAB-creation response example returns this exact `acme_directory_url` — not yet exercised
  * end-to-end (account creation, order, DNS-01, issuance) against a live DigiCert account.
+ *
+ * Telia CA-Service's production URL was confirmed against Telia's own directory endpoint
+ * (support.trust.telia.com/acmehelp_sv.html), which returns a live ACME v2 directory with
+ * `externalAccountRequired: true`. The staging (pre-production) URL comes from Telia PKI support,
+ * which grants staging access on request. Both have been used end-to-end for issuance.
  */
 export const ACME_ENDPOINT_PRESETS = [
   { value: 'https://acme-v02.api.letsencrypt.org/directory', label: "Let's Encrypt — production" },
@@ -17,6 +22,8 @@ export const ACME_ENDPOINT_PRESETS = [
   { value: 'https://acme.ssl.com/sslcom-dv-rsa', label: 'SSL.com (RSA)' },
   { value: 'https://acme.zerossl.com/v2/DV90', label: 'ZeroSSL' },
   { value: 'https://acme.digicert.com/v2/acme/directory', label: 'DigiCert' },
+  { value: 'https://acme.trust.telia.com/directory', label: 'Telia CA-Service' },
+  { value: 'https://pp-acme.trust.telia.com/directory', label: 'Telia CA-Service — staging (pre-production, for testing)' },
   // Sorted by label rather than hand-ordered above, so the dropdown stays alphabetical however
   // entries get added — a new CA can be appended wherever it reads best next to its own
   // documentation note, without anyone having to remember to slot it into the right position.

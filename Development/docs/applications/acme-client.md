@@ -26,6 +26,8 @@ page:
 | **SSL.com (RSA)** | `https://acme.ssl.com/sslcom-dv-rsa` | Yes |
 | **ZeroSSL** | `https://acme.zerossl.com/v2/DV90` | Yes |
 | **DigiCert** | `https://acme.digicert.com/v2/acme/directory` | Yes |
+| **Telia CA-Service** | `https://acme.trust.telia.com/directory` | Yes, one account per certificate product |
+| **Telia CA-Service — staging** | `https://pp-acme.trust.telia.com/directory` | Yes, separate from production |
 | **Any other ACME v2 CA** (BuyPass Go, etc.) | Custom endpoint | Depends on the CA — enable EAB if required |
 
 The DigiCert endpoint above was confirmed against DigiCert's own developer API docs (the EAB
@@ -35,7 +37,12 @@ DigiCert account. DigiCert's newer Trust Lifecycle Manager / DigiCert ONE produc
 different, region-specific directory URL (`https://one.<region>.digicert.com/mpki/api/v1/acme/v2/directory`)
 — that's a separate product from CertCentral public certificates and not what this preset targets.
 
-Notes for commercial CAs that issue **one ACME account per certificate product**:
+Telia CA-Service issues one ACME account per certificate product (see the notes below). Its
+staging (pre-production) directory is available on request from Telia PKI support and has its own
+EAB credentials, not shared with production.
+
+Notes for commercial CAs that issue **one ACME account per certificate product**, such as Telia
+CA-Service:
 
 - **Each product gets its own EAB Key ID/HMAC pair.** Some CAs issue distinct credentials for
   e.g. **RSA DV**, **RSA OV** and **EC DV** certificates — each pair is only valid for its own

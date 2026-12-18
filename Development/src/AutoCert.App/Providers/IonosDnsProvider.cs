@@ -104,7 +104,9 @@ public class IonosDnsProvider(IonosDnsOptions options) : IDnsProvider
 
         public async Task CreateRecordAsync(string zoneId, RecordParam record, CancellationToken cancellationToken = default)
         {
-            var response = await _httpClient.PostAsJsonAsync($"zones/{zoneId}/records", record, cancellationToken);
+            // POST zones/{zoneId}/records takes an array of records, not a single object (same API
+            // shape as UnitedDomainsProvider, which runs on the same platform).
+            var response = await _httpClient.PostAsJsonAsync($"zones/{zoneId}/records", new[] { record }, cancellationToken);
 
             response.EnsureSuccessStatusCode();
         }
