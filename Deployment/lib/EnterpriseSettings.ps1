@@ -54,6 +54,11 @@ function Assert-EnterpriseSettings {
         $problems.Add("network.integrationSubnetName and network.privateEndpointSubnetName must be different subnets — the integration subnet is delegated and cannot host private endpoints.")
     }
 
+    $peSubnetPrefix = $Settings.network.privateEndpointSubnetAddressPrefix
+    if ($peSubnetPrefix -and $peSubnetPrefix -notmatch '^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}/(1[6-9]|2[0-8])$') {
+        $problems.Add("network.privateEndpointSubnetAddressPrefix '$peSubnetPrefix' is not an IPv4 range from /16 to /28 (for example 10.0.1.0/27). Leave it empty when the private endpoint subnet already exists.")
+    }
+
     if (-not $Settings.network.routeAllTrafficThroughVnet) {
         $warnings.Add("network.routeAllTrafficThroughVnet is false: outbound traffic will bypass the integration subnet's route table, so your hub firewall will not see the bot's egress.")
     }
@@ -235,7 +240,8 @@ function Assert-EnterprisePreflight {
 
     Write-Host "    Integration subnet '$($Settings.network.integrationSubnetName)' is delegated to Microsoft.App/environments." -ForegroundColor DarkGray
 
-    # Private endpoint subnet: must exist. A non-Disabled privateEndpointNetworkPolicies is only a
+    # Private endpoint subnet: must exist, unless network.privateEndpointSubnetAddressPrefix asks
+    # this deployment to create it. A non-Disabled privateEndpointNetworkPolicies is only a
     # warning — Azure now allows private endpoints alongside NSG/UDR policies, but it is worth
     # surfacing since it changes how traffic to the endpoint is filtered.
     $peSubnetJson = az network vnet subnet show `
@@ -244,16 +250,35 @@ function Assert-EnterprisePreflight {
         --name $Settings.network.privateEndpointSubnetName `
         -o json @vnetSubscriptionArgs 2>$null
 
-    if ($LASTEXITCODE -ne 0 -or -not $peSubnetJson) {
-        throw "Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' not found in VNet '$($Settings.network.vnet.name)' (resource group '$($Settings.network.vnet.resourceGroup)')."
+    $peSubnetFound = ($LASTEXITCODE -eq 0 -and $peSubnetJson)
+    $peSubnetPrefix = $Settings.network.privateEndpointSubnetAddressPrefix
+
+    if (-not $peSubnetFound) {
+        if (-not $peSubnetPrefix) {
+            throw "Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' not found in VNet '$($Settings.network.vnet.name)' (resource group '$($Settings.network.vnet.resourceGroup)'). Create it, or set network.privateEndpointSubnetAddressPrefix (for example 10.0.1.0/27) to have this deployment create it."
+        }
+
+        Write-Host "    Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' does not exist; it will be created with address range $peSubnetPrefix (needs Network Contributor on the VNet)." -ForegroundColor DarkGray
+    }
+    else {
+        $peSubnet = $peSubnetJson | ConvertFrom-Json
+        if ($peSubnet.privateEndpointNetworkPolicies -and $peSubnet.privateEndpointNetworkPolicies -ne 'Disabled') {
+            Write-Warning "Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' has privateEndpointNetworkPolicies = '$($peSubnet.privateEndpointNetworkPolicies)'. Network policies will apply to the bot's private endpoints; make sure the subnet's NSG and route table allow the traffic."
+        }
+
+        # Already there: clear the prefix so the template never PUTs over an existing subnet (that
+        # would replace its properties and drop an NSG or route table the platform team attached).
+        if ($peSubnetPrefix) {
+            Write-Host "    Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' already exists; network.privateEndpointSubnetAddressPrefix is ignored." -ForegroundColor DarkGray
+        }
+        else {
+            Write-Host "    Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' exists." -ForegroundColor DarkGray
+        }
     }
 
-    $peSubnet = $peSubnetJson | ConvertFrom-Json
-    if ($peSubnet.privateEndpointNetworkPolicies -and $peSubnet.privateEndpointNetworkPolicies -ne 'Disabled') {
-        Write-Warning "Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' has privateEndpointNetworkPolicies = '$($peSubnet.privateEndpointNetworkPolicies)'. Network policies will apply to the bot's private endpoints; make sure the subnet's NSG and route table allow the traffic."
+    if ($peSubnetFound -or -not $peSubnetPrefix) {
+        $Settings.network | Add-Member -MemberType NoteProperty -Name 'privateEndpointSubnetAddressPrefix' -Value '' -Force
     }
-
-    Write-Host "    Private endpoint subnet '$($Settings.network.privateEndpointSubnetName)' exists." -ForegroundColor DarkGray
 
     # Private DNS zones, when this deployment (rather than an Azure Policy) owns the zone groups.
     # 'existing' no longer means "must already exist": for each of the five zones this records

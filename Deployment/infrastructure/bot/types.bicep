@@ -64,8 +64,10 @@ type hostingPlanSettingsType = {
 
 @export()
 type enterpriseVnetType = {
-  // The EXISTING virtual network holding both subnets below. Never created or modified by this
-  // deployment — in an Enterprise Scale landing zone the platform team owns it.
+  // The EXISTING virtual network holding both subnets below. Never created by this deployment —
+  // in an Enterprise Scale landing zone the platform team owns it. The only change ever made to
+  // it is adding the private endpoint subnet, and only when privateEndpointSubnetAddressPrefix
+  // below asks for that.
   resourceGroup: string
   name: string
   // Only needed when the VNet lives in a different subscription than this deployment.
@@ -81,6 +83,11 @@ type enterpriseNetworkType = {
   // Subnet holding the bot's inbound private endpoints (Function App, Key Vault, storage
   // blob/queue/table).
   privateEndpointSubnetName: string
+  // Optional. Set (CIDR, e.g. '10.0.1.0/27') only when privateEndpointSubnetName does NOT exist
+  // yet: the deployment then creates it in the VNet (modules/private_endpoint_subnet.bicep).
+  // Empty or absent = the subnet already exists. Deploy.ps1 -Enterprise clears it when the
+  // subnet is already there, so re-running a deployment never rewrites an existing subnet.
+  privateEndpointSubnetAddressPrefix: string?
   // Function App's vnetRouteAllEnabled — true routes ALL outbound traffic through the
   // integration subnet, and therefore through whatever route table the platform team put on it.
   routeAllTrafficThroughVnet: bool

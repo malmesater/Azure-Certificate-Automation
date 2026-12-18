@@ -225,7 +225,7 @@
               "type": "Microsoft.Common.TextBlock",
               "visible": true,
               "options": {
-                "text": "AutoCert joins an existing virtual network in the region chosen on Basics. It only references two subnets and never changes the virtual network itself. Lists show what you have read access to, across all your subscriptions.",
+                "text": "AutoCert joins an existing virtual network in the region chosen on Basics. It uses two subnets in it. The only change it can make to the virtual network is to add the private endpoint subnet, and only if you ask for that below. Lists show what you have read access to, across all your subscriptions.",
                 "link": {
                   "label": "What the two subnets need",
                   "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#networking"
@@ -239,13 +239,13 @@
                 "method": "POST",
                 "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
                 "body": {
-                  "query": "[concat('resources | where type =~ \"microsoft.network/virtualnetworks\" and location =~ \"', steps('basics').resourceScope.location.name, '\" | project id, name, resourceGroup, subscriptionId | order by name asc')]",
+                  "query": "[concat('resources | where type =~ \"microsoft.network/virtualnetworks\" and location =~ \"', steps('basics').resourceScope.location.name, '\" | project id, name, resourceGroup, subscriptionId, addressSpace = strcat_array(properties.addressSpace.addressPrefixes, \", \") | order by name asc')]",
                   "options": {
                     "$top": 1000
                   }
                 },
                 "transforms": {
-                  "list": "data[*].{label: name, description: resourceGroup, value: {id: id, name: name, resourceGroup: resourceGroup, subscriptionId: subscriptionId}}"
+                  "list": "data[*].{label: name, description: resourceGroup, value: {id: id, name: name, resourceGroup: resourceGroup, subscriptionId: subscriptionId, addressSpace: addressSpace}}"
                 }
               }
             },
@@ -268,14 +268,16 @@
                 "method": "POST",
                 "path": "/providers/Microsoft.ResourceGraph/resources?api-version=2021-03-01",
                 "body": {
-                  "query": "[concat('resources | where id =~ \"', steps('network').vnet.id, '\" | mv-expand subnet = properties.subnets | project name = tostring(subnet.name), delegated = tostring(subnet.properties.delegations) contains \"Microsoft.App/environments\", anyDelegation = array_length(subnet.properties.delegations) > 0 | order by name asc')]",
+                  "query": "[concat('resources | where id =~ \"', steps('network').vnet.id, '\" | mv-expand subnet = properties.subnets | project name = tostring(subnet.name), delegated = tostring(subnet.properties.delegations) contains \"Microsoft.App/environments\", anyDelegation = array_length(subnet.properties.delegations) > 0, prefix = iff(isnotempty(tostring(subnet.properties.addressPrefix)), tostring(subnet.properties.addressPrefix), strcat_array(subnet.properties.addressPrefixes, \", \")) | where isnotempty(name) | order by name asc')]",
                   "options": {
                     "$top": 1000
                   }
                 },
                 "transforms": {
                   "integration": "data[?delegated].{label: name, value: name}",
-                  "privateEndpoint": "data[?!anyDelegation].{label: name, value: name}"
+                  "privateEndpoint": "data[?!anyDelegation].{label: name, value: name}",
+                  "names": "join(',', data[].name)",
+                  "used": "join(', ', data[].join(' ', [name, prefix]))"
                 }
               }
             },
@@ -301,14 +303,87 @@
               }
             },
             {
-              "name": "privateEndpointSubnet",
+              "name": "privateEndpointSubnetMode",
               "type": "Microsoft.Common.DropDown",
               "label": "Private endpoint subnet",
-              "toolTip": "Holds AutoCert's five private endpoints (Function App, Key Vault, and storage blob, queue and table). Delegated subnets are not listed, so it is never the same subnet as the integration subnet.",
+              "defaultValue": "Use an existing subnet",
+              "toolTip": "Holds AutoCert's five private endpoints (Function App, Key Vault, and storage blob, queue and table). Use one your platform team created, or let the deployment add a new subnet to the virtual network.",
               "visible": "[not(empty(steps('network').vnet))]",
               "constraints": {
                 "required": true,
+                "allowedValues": [
+                  {
+                    "label": "Use an existing subnet",
+                    "value": "existing"
+                  },
+                  {
+                    "label": "Create a new subnet",
+                    "value": "new"
+                  }
+                ]
+              }
+            },
+            {
+              "name": "privateEndpointSubnet",
+              "type": "Microsoft.Common.DropDown",
+              "label": "Existing private endpoint subnet",
+              "toolTip": "Delegated subnets are not listed, so it is never the same subnet as the integration subnet.",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'existing'))]",
+              "constraints": {
+                "required": true,
                 "allowedValues": "[steps('network').subnetQuery.transformed.privateEndpoint]"
+              }
+            },
+            {
+              "name": "noPrivateEndpointSubnet",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'existing'), equals(length(steps('network').subnetQuery.transformed.privateEndpoint), 0))]",
+              "options": {
+                "style": "Warning",
+                "text": "This virtual network has no subnet without a delegation that can hold private endpoints. Choose 'Create a new subnet' above, or ask your platform team to create one."
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetName",
+              "type": "Microsoft.Common.TextBox",
+              "label": "New subnet name",
+              "defaultValue": "snet-autocert-pe",
+              "toolTip": "Name of the subnet to create in the virtual network. It must not exist yet.",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "constraints": {
+                "required": true,
+                "validations": [
+                  {
+                    "regex": "^[a-zA-Z0-9]([a-zA-Z0-9_.-]{0,78}[a-zA-Z0-9_])?$",
+                    "message": "1-80 characters: letters, digits, '_', '.' and '-'. Must start with a letter or digit and end with a letter, digit or '_'."
+                  },
+                  {
+                    "isValid": "[not(contains(concat(',', steps('network').subnetQuery.transformed.names, ','), concat(',', steps('network').newPrivateEndpointSubnetName, ',')))]",
+                    "message": "A subnet with this name already exists in the virtual network. Pick it under 'Use an existing subnet' instead, or choose another name."
+                  }
+                ]
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetPrefix",
+              "type": "Microsoft.Common.TextBox",
+              "label": "New subnet address range",
+              "placeholder": "10.0.1.0/27",
+              "toolTip": "CIDR range inside the virtual network's address space that no other subnet uses. /28 is the smallest that fits (five private endpoints plus the five addresses Azure reserves); /27 leaves room for more.",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "constraints": {
+                "required": true,
+                "regex": "^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}/(1[6-9]|2[0-8])$",
+                "validationMessage": "An IPv4 range from /16 to /28, for example 10.0.1.0/27."
+              }
+            },
+            {
+              "name": "newPrivateEndpointSubnetInfo",
+              "type": "Microsoft.Common.InfoBox",
+              "visible": "[and(not(empty(steps('network').vnet)), equals(steps('network').privateEndpointSubnetMode, 'new'))]",
+              "options": {
+                "style": "Info",
+                "text": "[concat('Address space of ', steps('network').vnet.name, ': ', steps('network').vnet.addressSpace, '. Subnets already in it: ', if(empty(steps('network').subnetQuery.transformed.used), '(none)', steps('network').subnetQuery.transformed.used), '. The subnet is created with private endpoint network policies disabled and no NSG or route table. Creating it needs Network Contributor on the virtual network; an Azure Policy that requires an NSG on every subnet will block it, so then ask your platform team to create the subnet instead.')]"
               }
             },
             {
@@ -603,25 +678,12 @@
                   }
                 },
                 {
-                  "name": "appLookup",
-                  "type": "Microsoft.Solutions.GraphApiControl",
-                  "condition": "[equals(length(steps('security').authSection.clientId), 36)]",
-                  "request": {
-                    "method": "GET",
-                    "path": "[concat('/v1.0/applications?$filter=appId%20eq%20''', steps('security').authSection.clientId, '''&$select=displayName,appRoles')]",
-                    "transforms": {
-                      "found": "length(value) > `0`",
-                      "hasRoles": "length(value[].appRoles[] | [?value=='AutoCert.Admin']) > `0`"
-                    }
-                  }
-                },
-                {
-                  "name": "appNotFound",
+                  "name": "clientIdHint",
                   "type": "Microsoft.Common.InfoBox",
-                  "visible": "[and(equals(length(steps('security').authSection.clientId), 36), not(equals(steps('security').authSection.appLookup.transformed.hasRoles, true)))]",
+                  "visible": true,
                   "options": {
-                    "style": "Warning",
-                    "text": "No app registration with AutoCert's app roles was found for this client ID in your directory. Check that Pre-install.ps1 has run and that you copied the Application (client) ID, not the object ID. (If your account cannot read app registrations, this check cannot see it — then make sure yourself.)",
+                    "style": "Info",
+                    "text": "Use the Application (client) ID, not the object ID. The form does not look the app registration up, so check it in Entra ID > App registrations > AutoCert API if you are unsure. A wrong ID deploys fine but nobody can sign in.",
                     "uri": "https://github.com/malmesater/Azure-Certificate-Automation/blob/main/Deployment/docs/setup/enterprise/README.md#1-run-pre-installps1-first"
                   }
                 }
@@ -815,7 +877,8 @@
               "name": "[steps('network').vnet.name]"
             },
             "integrationSubnetName": "[steps('network').integrationSubnet]",
-            "privateEndpointSubnetName": "[steps('network').privateEndpointSubnet]",
+            "privateEndpointSubnetName": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetName, steps('network').privateEndpointSubnet)]",
+            "privateEndpointSubnetAddressPrefix": "[if(equals(steps('network').privateEndpointSubnetMode, 'new'), steps('network').newPrivateEndpointSubnetPrefix, '')]",
             "routeAllTrafficThroughVnet": "[steps('network').routeAll]"
           },
           "privateDnsZones": {

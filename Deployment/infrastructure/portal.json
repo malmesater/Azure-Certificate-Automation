@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.48.1.52935",
-      "templateHash": "10341565303666687491"
+      "templateHash": "8358702604376098961"
     }
   },
   "parameters": {
@@ -58,7 +58,7 @@
   "variables": {
     "$fxv#0": {
       "_comment": "Enterprise deployment mode (Phase 20). Everything in the 'enterprise' object below is IGNORED unless you deploy with 'Deployment/Deploy.ps1 -Enterprise', which sets enterprise.enabled to true for that deployment only — the default value stays false, so a plain 'az deployment sub create' against Deployment/infrastructure/main.bicep always produces the standard, unchanged deployment. When -Enterprise IS passed, every field marked MANDATORY below must be filled in; Deploy.ps1 validates them all up front and lists every missing one at once before it calls Azure. NEVER put a secret in this file (same rule as entraid.settings.json). Enterprise mode aligns the deployment with the Azure Well-Architected Framework (https://azure.microsoft.com/en-us/solutions/well-architected) and Enterprise Scale landing zones (https://github.com/Azure/Enterprise-Scale/wiki/What-is-Enterprise-Scale). See docs/enterprise/README.md.",
-      "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets that must already exist inside it — it never creates, updates or deletes anything on the VNet itself, so no Network Contributor grant on the VNet is needed. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
+      "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets inside it — it never updates or deletes anything on the VNet itself, so normally no Network Contributor grant on the VNet is needed. The one exception is opt-in: set 'privateEndpointSubnetAddressPrefix' (CIDR, /28 or larger, e.g. 10.0.1.0/27, inside the VNet's address space and not overlapping another subnet) and the deployment CREATES the private endpoint subnet when it does not exist yet — that needs Network Contributor (Microsoft.Network/virtualNetworks/subnets/write) on the VNet. Deploy.ps1 -Enterprise ignores the prefix when the subnet already exists, so an existing subnet (and its NSG/route table) is never rewritten; leave it empty when the platform team creates the subnet. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
       "_privateDnsZones_comment": "MANDATORY in Enterprise mode when mode is 'existing' (resourceGroup + the five zone names must be filled in). In an Enterprise Scale landing zone the Private DNS zones normally live centrally in the connectivity subscription, owned by the platform team — but a landing zone is not always fully built out yet. So mode 'existing' now means 'these are the zones this deployment uses', not 'these must already exist': Deployment/Deploy.ps1 -Enterprise checks each of the five zones during preflight, and for any that do not already exist in 'resourceGroup' it creates the zone AND links it to the VNet (network.vnet above) as part of the same deployment — zones/links that already exist are left untouched and simply referenced, exactly as before. Creating a zone needs Private DNS Zone Contributor (or Contributor) on 'resourceGroup'; creating the VNet link additionally needs join permission on the VNet itself (Network Contributor, or a custom role granting Microsoft.Network/virtualNetworks/join/action) — ask the platform team for that scope if this deployment's identity does not already have it. mode 'policy' means an Azure Policy DeployIfNotExists assignment owns the DNS registration instead — this deployment then creates the private endpoints WITHOUT any zone group and leaves the records (and zone/link creation) to the policy; in that case only 'mode' matters and the rest of this section is ignored. The five zone names are pre-filled with Azure's standard public-cloud values and normally need no change; override them only for a sovereign cloud (e.g. privatelink.vaultcore.azure.cn). Set 'subscriptionId' only if the zones live (or should be created) in a different subscription than the bot deployment. Unlike network.vnet's subnets, 'resourceGroup' has no auto-default to the bot's own resource group — this section is meant to point at a specific, deliberately-chosen central location, so name it explicitly.",
       "_monitoring_comment": "'logAnalyticsWorkspaceResourceId' is OPTIONAL: the full ARM resource ID of a platform-owned Log Analytics workspace every diagnostic setting should write to. Leave it empty (the default) and this deployment creates its own new workspace instead — 'resourceGroup'/'subscriptionId' below control where that new workspace lands (both empty, the default, means the bot's own resource group and subscription; fill them in to place it centrally instead, e.g. a hub/connectivity subscription), and 'createResourceGroup' (default true) controls whether this deployment is allowed to create that resource group if it doesn't exist yet — set it false if the platform team vends the resource group instead. Fill in 'logAnalyticsWorkspaceResourceId' instead when you already have a shared/hub workspace to attach to; Deployment/Deploy.ps1 -Enterprise then references it exactly as before (createNew forced false) and 'resourceGroup'/'subscriptionId'/'createResourceGroup' are ignored. 'diagnosticsRetentionDays' documents the retention the workspace is expected to enforce (retention is a workspace-level setting the platform team owns; this value is used for the deployment's own resource-level settings and reported in the deployment summary). For alerts, supply EITHER 'actionGroupResourceId' (an existing action group, the normal enterprise case) OR one or more 'alertEmails' (the deployment then creates a minimal action group of its own — already auto-create by default, no change needed here). Both empty means alert rules are still deployed but have no receiver — Deploy.ps1 warns about this rather than failing, since the Phase 19 notification channels (webhook/service desk/e-mail) may already cover it.",
       "_identity_comment": "Optional. Enterprise mode runs the Function App on a USER-assigned managed identity rather than the system-assigned one the standard deployment uses, for two reasons. First, ordering: with shared keys disabled the app authenticates to its own storage with an identity, and that is configured in the same resource body that creates the app — a system-assigned principal does not exist yet at that point, so its role assignments can only be made afterwards, leaving a window where the Functions host starts and cannot read its deployment container. Second, lifecycle: a system-assigned principal ID dies with the app, and this bot's identity carries an unusual amount of state — role assignments across DNS zones, App Services, Front Door profiles, Application Gateways, Arc machines, VMs, Key Vault and release storage (often in other resource groups and subscriptions), admin-consented Graph permissions, and Owner membership on every Entra object it rotates. Leave 'userAssignedIdentityResourceId' empty (the default, recommended) to have the deployment create and manage the identity itself; set it to the full ARM resource ID of an existing user-assigned managed identity when your organisation provisions identities centrally. MIGRATION NOTE: switching an EXISTING deployment to Enterprise mode changes the principal the bot runs as. The deployment creates the new role assignments automatically, but the old system-assigned ones are left behind (they are not deleted — clean them up yourself), and two things it cannot do for you: Microsoft Graph admin consent must be granted again on the new identity, and the bot must be added as Owner again on every Entra object it rotates. See docs/ACCESS.md.",
@@ -74,6 +74,7 @@
           },
           "integrationSubnetName": "snet-app",
           "privateEndpointSubnetName": "",
+          "privateEndpointSubnetAddressPrefix": "",
           "routeAllTrafficThroughVnet": true
         },
         "privateDnsZones": {
@@ -230,7 +231,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.48.1.52935",
-              "templateHash": "2146263453851544504"
+              "templateHash": "6166547677405086739"
             }
           },
           "definitions": {
@@ -1675,7 +1676,7 @@
             },
             "$fxv#24": {
               "_comment": "Enterprise deployment mode (Phase 20). Everything in the 'enterprise' object below is IGNORED unless you deploy with 'Deployment/Deploy.ps1 -Enterprise', which sets enterprise.enabled to true for that deployment only — the default value stays false, so a plain 'az deployment sub create' against Deployment/infrastructure/main.bicep always produces the standard, unchanged deployment. When -Enterprise IS passed, every field marked MANDATORY below must be filled in; Deploy.ps1 validates them all up front and lists every missing one at once before it calls Azure. NEVER put a secret in this file (same rule as entraid.settings.json). Enterprise mode aligns the deployment with the Azure Well-Architected Framework (https://azure.microsoft.com/en-us/solutions/well-architected) and Enterprise Scale landing zones (https://github.com/Azure/Enterprise-Scale/wiki/What-is-Enterprise-Scale). See docs/enterprise/README.md.",
-              "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets that must already exist inside it — it never creates, updates or deletes anything on the VNet itself, so no Network Contributor grant on the VNet is needed. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
+              "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets inside it — it never updates or deletes anything on the VNet itself, so normally no Network Contributor grant on the VNet is needed. The one exception is opt-in: set 'privateEndpointSubnetAddressPrefix' (CIDR, /28 or larger, e.g. 10.0.1.0/27, inside the VNet's address space and not overlapping another subnet) and the deployment CREATES the private endpoint subnet when it does not exist yet — that needs Network Contributor (Microsoft.Network/virtualNetworks/subnets/write) on the VNet. Deploy.ps1 -Enterprise ignores the prefix when the subnet already exists, so an existing subnet (and its NSG/route table) is never rewritten; leave it empty when the platform team creates the subnet. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
               "_privateDnsZones_comment": "MANDATORY in Enterprise mode when mode is 'existing' (resourceGroup + the five zone names must be filled in). In an Enterprise Scale landing zone the Private DNS zones normally live centrally in the connectivity subscription, owned by the platform team — but a landing zone is not always fully built out yet. So mode 'existing' now means 'these are the zones this deployment uses', not 'these must already exist': Deployment/Deploy.ps1 -Enterprise checks each of the five zones during preflight, and for any that do not already exist in 'resourceGroup' it creates the zone AND links it to the VNet (network.vnet above) as part of the same deployment — zones/links that already exist are left untouched and simply referenced, exactly as before. Creating a zone needs Private DNS Zone Contributor (or Contributor) on 'resourceGroup'; creating the VNet link additionally needs join permission on the VNet itself (Network Contributor, or a custom role granting Microsoft.Network/virtualNetworks/join/action) — ask the platform team for that scope if this deployment's identity does not already have it. mode 'policy' means an Azure Policy DeployIfNotExists assignment owns the DNS registration instead — this deployment then creates the private endpoints WITHOUT any zone group and leaves the records (and zone/link creation) to the policy; in that case only 'mode' matters and the rest of this section is ignored. The five zone names are pre-filled with Azure's standard public-cloud values and normally need no change; override them only for a sovereign cloud (e.g. privatelink.vaultcore.azure.cn). Set 'subscriptionId' only if the zones live (or should be created) in a different subscription than the bot deployment. Unlike network.vnet's subnets, 'resourceGroup' has no auto-default to the bot's own resource group — this section is meant to point at a specific, deliberately-chosen central location, so name it explicitly.",
               "_monitoring_comment": "'logAnalyticsWorkspaceResourceId' is OPTIONAL: the full ARM resource ID of a platform-owned Log Analytics workspace every diagnostic setting should write to. Leave it empty (the default) and this deployment creates its own new workspace instead — 'resourceGroup'/'subscriptionId' below control where that new workspace lands (both empty, the default, means the bot's own resource group and subscription; fill them in to place it centrally instead, e.g. a hub/connectivity subscription), and 'createResourceGroup' (default true) controls whether this deployment is allowed to create that resource group if it doesn't exist yet — set it false if the platform team vends the resource group instead. Fill in 'logAnalyticsWorkspaceResourceId' instead when you already have a shared/hub workspace to attach to; Deployment/Deploy.ps1 -Enterprise then references it exactly as before (createNew forced false) and 'resourceGroup'/'subscriptionId'/'createResourceGroup' are ignored. 'diagnosticsRetentionDays' documents the retention the workspace is expected to enforce (retention is a workspace-level setting the platform team owns; this value is used for the deployment's own resource-level settings and reported in the deployment summary). For alerts, supply EITHER 'actionGroupResourceId' (an existing action group, the normal enterprise case) OR one or more 'alertEmails' (the deployment then creates a minimal action group of its own — already auto-create by default, no change needed here). Both empty means alert rules are still deployed but have no receiver — Deploy.ps1 warns about this rather than failing, since the Phase 19 notification channels (webhook/service desk/e-mail) may already cover it.",
               "_identity_comment": "Optional. Enterprise mode runs the Function App on a USER-assigned managed identity rather than the system-assigned one the standard deployment uses, for two reasons. First, ordering: with shared keys disabled the app authenticates to its own storage with an identity, and that is configured in the same resource body that creates the app — a system-assigned principal does not exist yet at that point, so its role assignments can only be made afterwards, leaving a window where the Functions host starts and cannot read its deployment container. Second, lifecycle: a system-assigned principal ID dies with the app, and this bot's identity carries an unusual amount of state — role assignments across DNS zones, App Services, Front Door profiles, Application Gateways, Arc machines, VMs, Key Vault and release storage (often in other resource groups and subscriptions), admin-consented Graph permissions, and Owner membership on every Entra object it rotates. Leave 'userAssignedIdentityResourceId' empty (the default, recommended) to have the deployment create and manage the identity itself; set it to the full ARM resource ID of an existing user-assigned managed identity when your organisation provisions identities centrally. MIGRATION NOTE: switching an EXISTING deployment to Enterprise mode changes the principal the bot runs as. The deployment creates the new role assignments automatically, but the old system-assigned ones are left behind (they are not deleted — clean them up yourself), and two things it cannot do for you: Microsoft Graph admin consent must be granted again on the new identity, and the bot must be added as Owner again on every Entra object it rotates. See docs/ACCESS.md.",
@@ -1691,6 +1692,7 @@
                   },
                   "integrationSubnetName": "snet-app",
                   "privateEndpointSubnetName": "",
+                  "privateEndpointSubnetAddressPrefix": "",
                   "routeAllTrafficThroughVnet": true
                 },
                 "privateDnsZones": {
@@ -2977,7 +2979,7 @@
                     "_generator": {
                       "name": "bicep",
                       "version": "0.48.1.52935",
-                      "templateHash": "7057231666144931432"
+                      "templateHash": "4415524379492691763"
                     }
                   },
                   "definitions": {
@@ -3052,6 +3054,10 @@
                         },
                         "privateEndpointSubnetName": {
                           "type": "string"
+                        },
+                        "privateEndpointSubnetAddressPrefix": {
+                          "type": "string",
+                          "nullable": true
                         },
                         "routeAllTrafficThroughVnet": {
                           "type": "bool"
@@ -4352,7 +4358,7 @@
                     },
                     "$fxv#14": {
                       "_comment": "Enterprise deployment mode (Phase 20). Everything in the 'enterprise' object below is IGNORED unless you deploy with 'Deployment/Deploy.ps1 -Enterprise', which sets enterprise.enabled to true for that deployment only — the default value stays false, so a plain 'az deployment sub create' against Deployment/infrastructure/main.bicep always produces the standard, unchanged deployment. When -Enterprise IS passed, every field marked MANDATORY below must be filled in; Deploy.ps1 validates them all up front and lists every missing one at once before it calls Azure. NEVER put a secret in this file (same rule as entraid.settings.json). Enterprise mode aligns the deployment with the Azure Well-Architected Framework (https://azure.microsoft.com/en-us/solutions/well-architected) and Enterprise Scale landing zones (https://github.com/Azure/Enterprise-Scale/wiki/What-is-Enterprise-Scale). See docs/enterprise/README.md.",
-                      "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets that must already exist inside it — it never creates, updates or deletes anything on the VNet itself, so no Network Contributor grant on the VNet is needed. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
+                      "_network_comment": "MANDATORY in Enterprise mode. The bot brings its own VNet: the platform team owns the virtual network, and this deployment only REFERENCES two subnets inside it — it never updates or deletes anything on the VNet itself, so normally no Network Contributor grant on the VNet is needed. The one exception is opt-in: set 'privateEndpointSubnetAddressPrefix' (CIDR, /28 or larger, e.g. 10.0.1.0/27, inside the VNet's address space and not overlapping another subnet) and the deployment CREATES the private endpoint subnet when it does not exist yet — that needs Network Contributor (Microsoft.Network/virtualNetworks/subnets/write) on the VNet. Deploy.ps1 -Enterprise ignores the prefix when the subnet already exists, so an existing subnet (and its NSG/route table) is never rewritten; leave it empty when the platform team creates the subnet. 'integrationSubnetName' is the subnet used for the Function App's outbound VNet integration; it MUST be empty of other resources and MUST already carry a delegation to 'Microsoft.App/environments' (Flex Consumption's requirement) — Deploy.ps1 checks this before deploying, because a missing delegation otherwise surfaces as an opaque ARM error deep into the run. 'privateEndpointSubnetName' holds the bot's five inbound private endpoints (Function App, Key Vault, and storage blob/queue/table); it must have private endpoint network policies disabled. Set 'subscriptionId' only if the VNet lives in a different subscription than the bot deployment. 'routeAllTrafficThroughVnet' sets the Function App's vnetRouteAllEnabled: leave it true so ALL outbound traffic leaves through the integration subnet and is therefore subject to that subnet's route table — which in an Enterprise Scale landing zone points at the hub's Azure Firewall. The bot's egress needs (ACME CA, Microsoft Graph, ARM, your DNS provider's API, webhook/service desk/SMTP endpoints, and outbound DNS for DNS-01 propagation checks) must be allowed there; see docs/enterprise/firewall-allowlist.md.",
                       "_privateDnsZones_comment": "MANDATORY in Enterprise mode when mode is 'existing' (resourceGroup + the five zone names must be filled in). In an Enterprise Scale landing zone the Private DNS zones normally live centrally in the connectivity subscription, owned by the platform team — but a landing zone is not always fully built out yet. So mode 'existing' now means 'these are the zones this deployment uses', not 'these must already exist': Deployment/Deploy.ps1 -Enterprise checks each of the five zones during preflight, and for any that do not already exist in 'resourceGroup' it creates the zone AND links it to the VNet (network.vnet above) as part of the same deployment — zones/links that already exist are left untouched and simply referenced, exactly as before. Creating a zone needs Private DNS Zone Contributor (or Contributor) on 'resourceGroup'; creating the VNet link additionally needs join permission on the VNet itself (Network Contributor, or a custom role granting Microsoft.Network/virtualNetworks/join/action) — ask the platform team for that scope if this deployment's identity does not already have it. mode 'policy' means an Azure Policy DeployIfNotExists assignment owns the DNS registration instead — this deployment then creates the private endpoints WITHOUT any zone group and leaves the records (and zone/link creation) to the policy; in that case only 'mode' matters and the rest of this section is ignored. The five zone names are pre-filled with Azure's standard public-cloud values and normally need no change; override them only for a sovereign cloud (e.g. privatelink.vaultcore.azure.cn). Set 'subscriptionId' only if the zones live (or should be created) in a different subscription than the bot deployment. Unlike network.vnet's subnets, 'resourceGroup' has no auto-default to the bot's own resource group — this section is meant to point at a specific, deliberately-chosen central location, so name it explicitly.",
                       "_monitoring_comment": "'logAnalyticsWorkspaceResourceId' is OPTIONAL: the full ARM resource ID of a platform-owned Log Analytics workspace every diagnostic setting should write to. Leave it empty (the default) and this deployment creates its own new workspace instead — 'resourceGroup'/'subscriptionId' below control where that new workspace lands (both empty, the default, means the bot's own resource group and subscription; fill them in to place it centrally instead, e.g. a hub/connectivity subscription), and 'createResourceGroup' (default true) controls whether this deployment is allowed to create that resource group if it doesn't exist yet — set it false if the platform team vends the resource group instead. Fill in 'logAnalyticsWorkspaceResourceId' instead when you already have a shared/hub workspace to attach to; Deployment/Deploy.ps1 -Enterprise then references it exactly as before (createNew forced false) and 'resourceGroup'/'subscriptionId'/'createResourceGroup' are ignored. 'diagnosticsRetentionDays' documents the retention the workspace is expected to enforce (retention is a workspace-level setting the platform team owns; this value is used for the deployment's own resource-level settings and reported in the deployment summary). For alerts, supply EITHER 'actionGroupResourceId' (an existing action group, the normal enterprise case) OR one or more 'alertEmails' (the deployment then creates a minimal action group of its own — already auto-create by default, no change needed here). Both empty means alert rules are still deployed but have no receiver — Deploy.ps1 warns about this rather than failing, since the Phase 19 notification channels (webhook/service desk/e-mail) may already cover it.",
                       "_identity_comment": "Optional. Enterprise mode runs the Function App on a USER-assigned managed identity rather than the system-assigned one the standard deployment uses, for two reasons. First, ordering: with shared keys disabled the app authenticates to its own storage with an identity, and that is configured in the same resource body that creates the app — a system-assigned principal does not exist yet at that point, so its role assignments can only be made afterwards, leaving a window where the Functions host starts and cannot read its deployment container. Second, lifecycle: a system-assigned principal ID dies with the app, and this bot's identity carries an unusual amount of state — role assignments across DNS zones, App Services, Front Door profiles, Application Gateways, Arc machines, VMs, Key Vault and release storage (often in other resource groups and subscriptions), admin-consented Graph permissions, and Owner membership on every Entra object it rotates. Leave 'userAssignedIdentityResourceId' empty (the default, recommended) to have the deployment create and manage the identity itself; set it to the full ARM resource ID of an existing user-assigned managed identity when your organisation provisions identities centrally. MIGRATION NOTE: switching an EXISTING deployment to Enterprise mode changes the principal the bot runs as. The deployment creates the new role assignments automatically, but the old system-assigned ones are left behind (they are not deleted — clean them up yourself), and two things it cannot do for you: Microsoft Graph admin consent must be granted again on the new identity, and the bot must be added as Owner again on every Entra object it rotates. See docs/ACCESS.md.",
@@ -4368,6 +4374,7 @@
                           },
                           "integrationSubnetName": "snet-app",
                           "privateEndpointSubnetName": "",
+                          "privateEndpointSubnetAddressPrefix": "",
                           "routeAllTrafficThroughVnet": true
                         },
                         "privateDnsZones": {
@@ -4622,6 +4629,7 @@
                     "enterpriseVnetSubscriptionId": "[if(variables('isEnterprise'), if(empty(coalesce(tryGet(parameters('enterprise').network.vnet, 'subscriptionId'), '')), subscription().subscriptionId, coalesce(tryGet(parameters('enterprise').network.vnet, 'subscriptionId'), '')), '')]",
                     "integrationSubnetResourceId": "[if(variables('isEnterprise'), resourceId(variables('enterpriseVnetSubscriptionId'), parameters('enterprise').network.vnet.resourceGroup, 'Microsoft.Network/virtualNetworks/subnets', parameters('enterprise').network.vnet.name, parameters('enterprise').network.integrationSubnetName), '')]",
                     "privateEndpointSubnetResourceId": "[if(variables('isEnterprise'), resourceId(variables('enterpriseVnetSubscriptionId'), parameters('enterprise').network.vnet.resourceGroup, 'Microsoft.Network/virtualNetworks/subnets', parameters('enterprise').network.vnet.name, parameters('enterprise').network.privateEndpointSubnetName), '')]",
+                    "createPrivateEndpointSubnet": "[and(variables('isEnterprise'), not(empty(coalesce(tryGet(parameters('enterprise').network, 'privateEndpointSubnetAddressPrefix'), ''))))]",
                     "enterpriseVnetResourceId": "[if(variables('isEnterprise'), resourceId(variables('enterpriseVnetSubscriptionId'), parameters('enterprise').network.vnet.resourceGroup, 'Microsoft.Network/virtualNetworks', parameters('enterprise').network.vnet.name), '')]",
                     "usesExistingPrivateDnsZones": "[and(variables('isEnterprise'), equals(parameters('enterprise').privateDnsZones.mode, 'existing'))]",
                     "enterprisePrivateDnsZoneSubscriptionId": "[if(variables('usesExistingPrivateDnsZones'), if(empty(coalesce(tryGet(parameters('enterprise').privateDnsZones, 'subscriptionId'), '')), subscription().subscriptionId, coalesce(tryGet(parameters('enterprise').privateDnsZones, 'subscriptionId'), '')), '')]",
@@ -4743,6 +4751,7 @@
                         "appInsights",
                         "appServicePlan",
                         "complianceReporting",
+                        "privateEndpointSubnet",
                         "storageAccount",
                         "storageIdentityRoleAssignments",
                         "userAssignedIdentity"
@@ -4760,6 +4769,80 @@
                       "dependsOn": [
                         "functionApp"
                       ]
+                    },
+                    "privateEndpointSubnet": {
+                      "condition": "[variables('createPrivateEndpointSubnet')]",
+                      "type": "Microsoft.Resources/deployments",
+                      "apiVersion": "2025-04-01",
+                      "name": "enterprise-pe-subnet",
+                      "subscriptionId": "[if(variables('createPrivateEndpointSubnet'), variables('enterpriseVnetSubscriptionId'), subscription().subscriptionId)]",
+                      "resourceGroup": "[if(variables('createPrivateEndpointSubnet'), parameters('enterprise').network.vnet.resourceGroup, resourceGroup().name)]",
+                      "properties": {
+                        "expressionEvaluationOptions": {
+                          "scope": "inner"
+                        },
+                        "mode": "Incremental",
+                        "parameters": {
+                          "vnetName": {
+                            "value": "[parameters('enterprise').network.vnet.name]"
+                          },
+                          "subnetName": {
+                            "value": "[parameters('enterprise').network.privateEndpointSubnetName]"
+                          },
+                          "addressPrefix": {
+                            "value": "[coalesce(tryGet(parameters('enterprise').network, 'privateEndpointSubnetAddressPrefix'), '')]"
+                          }
+                        },
+                        "template": {
+                          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+                          "contentVersion": "1.0.0.0",
+                          "metadata": {
+                            "_generator": {
+                              "name": "bicep",
+                              "version": "0.48.1.52935",
+                              "templateHash": "16019074421384934015"
+                            }
+                          },
+                          "parameters": {
+                            "vnetName": {
+                              "type": "string",
+                              "metadata": {
+                                "description": "Name of the existing virtual network in this resource group."
+                              }
+                            },
+                            "subnetName": {
+                              "type": "string",
+                              "metadata": {
+                                "description": "Name of the subnet to create."
+                              }
+                            },
+                            "addressPrefix": {
+                              "type": "string",
+                              "metadata": {
+                                "description": "Address range for the new subnet, in CIDR notation, inside the VNet's address space and not overlapping another subnet. /28 or larger: five private endpoints plus the five addresses Azure reserves."
+                              }
+                            }
+                          },
+                          "resources": [
+                            {
+                              "type": "Microsoft.Network/virtualNetworks/subnets",
+                              "apiVersion": "2024-05-01",
+                              "name": "[format('{0}/{1}', parameters('vnetName'), parameters('subnetName'))]",
+                              "properties": {
+                                "addressPrefix": "[parameters('addressPrefix')]",
+                                "privateEndpointNetworkPolicies": "Disabled",
+                                "privateLinkServiceNetworkPolicies": "Enabled"
+                              }
+                            }
+                          ],
+                          "outputs": {
+                            "subnetResourceId": {
+                              "type": "string",
+                              "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', parameters('vnetName'), parameters('subnetName'))]"
+                            }
+                          }
+                        }
+                      }
                     },
                     "privateDnsZones": {
                       "copy": {
@@ -7954,7 +8037,8 @@
                       },
                       "dependsOn": [
                         "functionApp",
-                        "privateDnsZones"
+                        "privateDnsZones",
+                        "privateEndpointSubnet"
                       ]
                     },
                     "keyVaultPrivateEndpoint": {
@@ -8110,7 +8194,8 @@
                         }
                       },
                       "dependsOn": [
-                        "privateDnsZones"
+                        "privateDnsZones",
+                        "privateEndpointSubnet"
                       ]
                     },
                     "storageBlobPrivateEndpoint": {
@@ -8266,7 +8351,8 @@
                         }
                       },
                       "dependsOn": [
-                        "privateDnsZones"
+                        "privateDnsZones",
+                        "privateEndpointSubnet"
                       ]
                     },
                     "storageQueuePrivateEndpoint": {
@@ -8422,7 +8508,8 @@
                         }
                       },
                       "dependsOn": [
-                        "privateDnsZones"
+                        "privateDnsZones",
+                        "privateEndpointSubnet"
                       ]
                     },
                     "storageTablePrivateEndpoint": {
@@ -8578,7 +8665,8 @@
                         }
                       },
                       "dependsOn": [
-                        "privateDnsZones"
+                        "privateDnsZones",
+                        "privateEndpointSubnet"
                       ]
                     },
                     "functionAppDiagnostics": {

@@ -46,7 +46,7 @@ team deploying the bot. Before running `-Enterprise` you need:
 
 | What | Owned by | Notes |
 | --- | --- | --- |
-| An existing VNet with two subnets | Platform team | See [Networking](#networking) below for exactly what each subnet needs |
+| An existing VNet with two subnets | Platform team | See [Networking](#networking) below for exactly what each subnet needs. The deployment can create the private endpoint subnet if it's missing |
 | A Log Analytics workspace | Platform team | Centralised logging — Enterprise deployments never create their own |
 | An Entra ID app registration for the web UI | You or your Entra admins | `Deployment/Pre-install.ps1` creates it, including the five app roles — see [Authentication](#authentication) below |
 | (If `privateDnsZones.mode` is `existing`) five Private DNS zones, linked to the VNet | Platform team | The standard Azure public-cloud names, unless you're in a sovereign cloud |
@@ -73,6 +73,15 @@ Two subnets in the VNet, and they must be different subnets:
   NSG/route-table policies to *not* apply to the endpoints (Azure's current default already
   allows private endpoints either way; disable it only if your organisation's baseline requires
   it).
+
+  If the private endpoint subnet doesn't exist yet, the deployment can create it: set
+  `network.privateEndpointSubnetAddressPrefix` to a free range in the VNet (for example
+  `10.0.1.0/27`; `/28` is the smallest that fits), or pick **Create a new subnet** in the portal
+  form. The subnet is created with private endpoint network policies disabled and no NSG or
+  route table. That needs Network Contributor on the VNet, and an Azure Policy that requires an NSG
+  on every subnet blocks it. In both cases, ask the platform team to create the subnet instead.
+  An existing subnet is never changed: `Deploy.ps1` ignores the prefix when the subnet is already
+  there. The integration subnet is never created for you.
 
 `Deployment/Deploy.ps1 -Enterprise` checks the integration subnet's delegation and both subnets'
 existence with read-only `az` calls before deploying anything — see
@@ -133,14 +142,15 @@ another tenant, deploy with `Deploy.ps1 -Enterprise` instead.
 | Step | What you choose | Notes |
 | --- | --- | --- |
 | Basics | Subscription, region, names | Same naming as the standard button, see [Resource naming](../../reference/naming.md). The virtual network must be in the region you pick |
-| Network | Virtual network, integration subnet, private endpoint subnet | Lists every virtual network in the region that you can read, in any subscription. The integration subnet list only shows subnets delegated to `Microsoft.App/environments`; the private endpoint list only shows subnets without a delegation |
+| Network | Virtual network, integration subnet, private endpoint subnet | Lists every virtual network in the region that you can read, in any subscription. The integration subnet list only shows subnets delegated to `Microsoft.App/environments`; the private endpoint list only shows subnets without a delegation. Choose **Create a new subnet** to have the deployment add the private endpoint subnet (name and a free address range; the form shows the VNet's address space and the ranges already in use) |
 | Private DNS | Who registers the private endpoints, and the zones' resource group | The form checks which of the five `privatelink` zones exist and are linked to your virtual network. Missing ones are created and linked, as with `Deploy.ps1` |
 | Monitoring | Log Analytics workspace, alert receivers | An existing (central) workspace, or a new one in AutoCert's resource group |
-| Security | Client ID from Pre-install.ps1, managed identity, storage and Key Vault protection | The form looks up the client ID and warns if it can't find AutoCert's app roles on it. Purge protection must be confirmed, the same as `-AcceptPurgeProtection` |
+| Security | Client ID from Pre-install.ps1, managed identity, storage and Key Vault protection | The form only checks that the client ID is a GUID; it does not look the app registration up. Copy the Application (client) ID, not the object ID. Purge protection must be confirmed, the same as `-AcceptPurgeProtection` |
 
 The account that deploys needs, besides Owner (or Contributor plus Role Based Access Control
-Administrator) on the subscription: join permission on the virtual network, and Private DNS Zone
-Contributor on the zones' resource group if any zone or link has to be created.
+Administrator) on the subscription: join permission on the virtual network (Network Contributor
+if the form creates the private endpoint subnet), and Private DNS Zone Contributor on the zones'
+resource group if any zone or link has to be created.
 
 Some things are only available through `Deploy.ps1 -Enterprise`: a sovereign cloud's zone names,
 placing a new workspace in a central resource group, the release storage path above, and moving an
@@ -305,7 +315,8 @@ wondering "what happens if I leave this empty", the **If empty / not set** colum
 | `vnet.resourceGroup`, `vnet.name` | **Live** | **Required** | Deployment fails validation — never auto-created, always a reference to an existing VNet. Pre-flight also confirms both subnets actually exist |
 | `vnet.subscriptionId` | **Live** | Optional | Defaults to the bot deployment's own subscription |
 | `integrationSubnetName` | **Live** — Function App VNet integration | **Required** | Deployment fails validation. Pre-flight also confirms the `Microsoft.App/environments` delegation exists — it is never added for you |
-| `privateEndpointSubnetName` | **Live** — hosts all five private endpoints | **Required** | Deployment fails validation. Never created for you |
+| `privateEndpointSubnetName` | **Live** — hosts all five private endpoints | **Required** | Deployment fails validation. Pre-flight confirms it exists, unless `privateEndpointSubnetAddressPrefix` is set |
+| `privateEndpointSubnetAddressPrefix` | **Live** — creates the private endpoint subnet | Optional | Empty — the subnet must already exist. Set (e.g. `10.0.1.0/27`, `/16`–`/28`) to create it when it is missing; ignored when the subnet exists, and with `-SkipEnterprisePreflight`. Needs Network Contributor on the VNet |
 | `routeAllTrafficThroughVnet` | **Live** — sets `vnetRouteAllEnabled` | Optional (default `true`) | `true` — leave it, so outbound traffic is subject to your hub's route table. See [firewall-allowlist.md](firewall-allowlist.md) for what that route table needs to permit |
 
 ### `privateDnsZones`
@@ -628,9 +639,11 @@ az network vnet subnet update --resource-group <vnet-rg> --vnet-name <vnet-name>
 ```
 
 **"Private endpoint subnet ... not found"** / **"Integration subnet ... not found"** — the
-pre-flight check couldn't find the named subnet in the named VNet. Enterprise mode never creates
-subnets — check the names and resource group in `enterprise.settings.json` against what actually
-exists, or ask whoever owns the VNet to create it.
+pre-flight check couldn't find the named subnet in the named VNet. Check the names and resource
+group in `enterprise.settings.json` against what actually exists, or ask whoever owns the VNet to
+create it. For the private endpoint subnet only, you can instead set
+`network.privateEndpointSubnetAddressPrefix` and let the deployment create it (see
+[Networking](#networking)).
 
 **"Storage account ... is 'Standard_LRS', but dataProtection.storageSku asks for
 'Standard_ZRS'"** — see [Storage redundancy can't change in place](#storage-redundancy-cant-change-in-place)

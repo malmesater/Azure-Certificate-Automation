@@ -5,7 +5,34 @@ Format loosely follows [Keep a Changelog](https://keepachangelog.com/); versioni
 [Semantic Versioning](https://semver.org/): a MINOR version adds capabilities without breaking a
 running deployment, a PATCH version fixes something that already shipped.
 
-- Current version: **1.4.1**.
+- Current version: **1.4.2**.
+
+---
+
+## [1.4.2] - 2026-12-18
+
+### Added
+
+- **"Deploy to Azure (Enterprise)" can create the private endpoint subnet.** On the Network step,
+  "Private endpoint subnet" now offers **Create a new subnet** besides using an existing one: give a
+  name and a free address range (/16 to /28; /27 recommended). The form shows the virtual network's
+  address space and the ranges already in use, and refuses a name that already exists. The subnet
+  is created in the virtual network's resource group with private endpoint network policies
+  disabled and no NSG or route table, before the private endpoints and the Function App's VNet
+  integration. Creating it needs Network Contributor on the virtual network, and an Azure Policy
+  that requires an NSG on every subnet blocks it; then ask the platform team to create the subnet.
+- **`Deploy.ps1 -Enterprise`: `network.privateEndpointSubnetAddressPrefix`.** Optional, in
+  `enterprise.settings.json`. When set and the private endpoint subnet doesn't exist, the
+  deployment creates it with that range. When the subnet already exists the setting is ignored, so
+  an existing subnet (and its NSG or route table) is never rewritten; it is also ignored with
+  `-SkipEnterprisePreflight`.
+
+### Fixed
+
+- **"Deploy to Azure (Enterprise)" failed on the Security step** with "Failed to create element of
+  type: 'Microsoft.Solutions.GraphApiControl'". The form no longer looks up the app registration
+  behind the client ID; it still checks that the value is a GUID. Copy the Application (client) ID
+  that `Pre-install.ps1` printed, not the object ID.
 
 ---
 

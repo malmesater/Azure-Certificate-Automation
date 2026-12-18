@@ -287,7 +287,8 @@ function Invoke-InfrastructureDeployment {
 
         Write-Host '==> Enterprise mode ON' -ForegroundColor Yellow
         Write-Host "    VNet:      $($EnterpriseSettings.network.vnet.name) ($($EnterpriseSettings.network.vnet.resourceGroup))" -ForegroundColor DarkGray
-        Write-Host "    Subnets:   $($EnterpriseSettings.network.integrationSubnetName) (integration), $($EnterpriseSettings.network.privateEndpointSubnetName) (private endpoints)" -ForegroundColor DarkGray
+        $peSubnetNote = if ($EnterpriseSettings.network.privateEndpointSubnetAddressPrefix) { "private endpoints, new: $($EnterpriseSettings.network.privateEndpointSubnetAddressPrefix)" } else { 'private endpoints' }
+        Write-Host "    Subnets:   $($EnterpriseSettings.network.integrationSubnetName) (integration), $($EnterpriseSettings.network.privateEndpointSubnetName) ($peSubnetNote)" -ForegroundColor DarkGray
         Write-Host "    DNS zones: $($EnterpriseSettings.privateDnsZones.mode)" -ForegroundColor DarkGray
         if ($EnterpriseSettings.monitoring.logAnalyticsWorkspaceResourceId) {
             Write-Host "    Workspace: $(Split-Path -Leaf $EnterpriseSettings.monitoring.logAnalyticsWorkspaceResourceId) (existing)" -ForegroundColor DarkGray

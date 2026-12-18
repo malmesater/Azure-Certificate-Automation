@@ -431,6 +431,12 @@ if ($botSettings.subscriptionId) {
 if ($Enterprise -and -not $SkipEnterprisePreflight) {
     Assert-EnterprisePreflight -Settings $enterpriseSettings -BotResourceGroup $botSettings.bot.resourceGroup
 }
+elseif ($Enterprise -and $enterpriseSettings.network.privateEndpointSubnetAddressPrefix) {
+    # Only the preflight can tell whether the subnet already exists; without it, never create one
+    # (a PUT over an existing subnet would drop its NSG/route table).
+    Write-Warning "network.privateEndpointSubnetAddressPrefix is ignored with -SkipEnterprisePreflight: the private endpoint subnet must already exist."
+    $enterpriseSettings.network | Add-Member -MemberType NoteProperty -Name 'privateEndpointSubnetAddressPrefix' -Value '' -Force
+}
 
 # Same placement.* existence check as 0c above, but for the pieces that DO need an `az` call (an
 # explicit createResourceGroup: false resource group must already exist) — run once the

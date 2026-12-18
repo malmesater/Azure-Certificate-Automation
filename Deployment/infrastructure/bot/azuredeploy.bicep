@@ -220,6 +220,26 @@ var privateEndpointSubnetResourceId = isEnterprise ? resourceId(
   enterprise.network.privateEndpointSubnetName
 ) : ''
 
+// Optional: create the private endpoint subnet. Only when enterprise.network.
+// privateEndpointSubnetAddressPrefix is set, which means "the subnet does not exist yet" —
+// Deploy.ps1 -Enterprise's preflight clears it when the subnet is already there, and the portal's
+// Enterprise form only sets it for "Create a new subnet". Never touches an existing subnet.
+var createPrivateEndpointSubnet = isEnterprise && !empty(enterprise.network.?privateEndpointSubnetAddressPrefix ?? '')
+
+// The scope fallbacks keep the (skipped) module's scope valid when nothing is created.
+module privateEndpointSubnet 'modules/private_endpoint_subnet.bicep' = if (createPrivateEndpointSubnet) {
+  name: 'enterprise-pe-subnet'
+  scope: resourceGroup(
+    createPrivateEndpointSubnet ? enterpriseVnetSubscriptionId : subscription().subscriptionId,
+    createPrivateEndpointSubnet ? enterprise.network.vnet.resourceGroup : resourceGroup().name
+  )
+  params: {
+    vnetName: enterprise.network.vnet.name
+    subnetName: enterprise.network.privateEndpointSubnetName
+    addressPrefix: enterprise.network.?privateEndpointSubnetAddressPrefix ?? ''
+  }
+}
+
 // Full VNet resource ID (as opposed to the two subnet IDs above) — only needed to link a
 // newly-created Private DNS zone to it below.
 var enterpriseVnetResourceId = isEnterprise ? resourceId(
@@ -926,8 +946,12 @@ resource functionApp 'Microsoft.Web/sites@2025-03-01' = {
   // above reads appIdentity's output, which Bicep already turns into a dependency. And this is a
   // no-op on the standard path — ARM treats a dependency on a resource whose condition is false
   // as already satisfied.
+  // privateEndpointSubnet: VNet integration writes a service association link on the integration
+  // subnet; waiting for a newly created subnet avoids two concurrent writes to the same VNet
+  // ("AnotherOperationInProgress"). A no-op when no subnet is created.
   dependsOn: [
     storageIdentityRoleAssignments
+    privateEndpointSubnet
   ]
 }
 
@@ -1362,12 +1386,16 @@ module functionAppPrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnter
     privateDnsZoneResourceId: sitesPrivateDnsZoneResourceId
     tags: tagsByResource[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
+  // privateEndpointSubnet: the subnet may be created by this same deployment (no-op otherwise).
   // Depends on the whole privateDnsZones loop rather than a fixed index: ARM's ?: does not
   // short-circuit, so `privateDnsZones[0]` is evaluated even in standard (non-Enterprise) mode
   // where the loop has zero elements, failing template validation with "could not find template
   // resource or resource copy with this name". Depending on the whole (possibly empty) loop is
   // always valid and still waits for every zone to finish before the zone group above attaches.
-  dependsOn: privateDnsZones
+  dependsOn: [
+    privateDnsZones
+    privateEndpointSubnet
+  ]
 }
 
 module keyVaultPrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnterprise) {
@@ -1382,7 +1410,10 @@ module keyVaultPrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnterpri
     tags: tagsByResource[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
   // See functionAppPrivateEndpoint's dependsOn above for why this depends on the whole loop.
-  dependsOn: privateDnsZones
+  dependsOn: [
+    privateDnsZones
+    privateEndpointSubnet
+  ]
 }
 
 module storageBlobPrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnterprise) {
@@ -1397,7 +1428,10 @@ module storageBlobPrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnter
     tags: tagsByResource[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
   // See functionAppPrivateEndpoint's dependsOn above for why this depends on the whole loop.
-  dependsOn: privateDnsZones
+  dependsOn: [
+    privateDnsZones
+    privateEndpointSubnet
+  ]
 }
 
 module storageQueuePrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnterprise) {
@@ -1412,7 +1446,10 @@ module storageQueuePrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnte
     tags: tagsByResource[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
   // See functionAppPrivateEndpoint's dependsOn above for why this depends on the whole loop.
-  dependsOn: privateDnsZones
+  dependsOn: [
+    privateDnsZones
+    privateEndpointSubnet
+  ]
 }
 
 module storageTablePrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnterprise) {
@@ -1427,7 +1464,10 @@ module storageTablePrivateEndpoint 'modules/private_endpoint.bicep' = if (isEnte
     tags: tagsByResource[?'Microsoft.Network/privateEndpoints'] ?? {}
   }
   // See functionAppPrivateEndpoint's dependsOn above for why this depends on the whole loop.
-  dependsOn: privateDnsZones
+  dependsOn: [
+    privateDnsZones
+    privateEndpointSubnet
+  ]
 }
 
 // -----------------------------------------------------------------------------
